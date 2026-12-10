@@ -1,4 +1,4 @@
-﻿import CardMenu from "../components/CardMenu";
+import CardMenu from "../components/CardMenu";
 
 const EJEMPLOS = [
   { _id: "1", nombre: "Milanesa a la napolitana", descripcion: "Con papas fritas, jamón, salsa y muzza.", precio: 8500 }

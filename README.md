@@ -1,4 +1,4 @@
-﻿# Menú Restaurante App (Proyecto Individual)
+# Menú Restaurante App (Proyecto Individual)
 
 Aplicación web de menú de restaurante desarrollada de forma individual asumiendo los roles de **Scrum Master**, **Tech Leader** y **Desarrollador**.
 

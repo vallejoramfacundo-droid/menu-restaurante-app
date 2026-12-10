@@ -1,4 +1,4 @@
-﻿import Menu from "../models/Menu.js";
+import Menu from "../models/Menu.js";
 
 export const obtenerMenus = async (req, res) => {
   try {

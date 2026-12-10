@@ -1,4 +1,4 @@
-﻿export default function CardMenu({ plato }) {
+export default function CardMenu({ plato }) {
   return (
     <article className="border border-stone-200 rounded-lg p-4 bg-white shadow-sm">
       <h3 className="font-semibold text-stone-900">{plato.nombre}</h3>

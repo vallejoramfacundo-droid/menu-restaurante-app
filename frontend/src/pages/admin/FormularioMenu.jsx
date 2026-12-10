@@ -1,4 +1,4 @@
-﻿import { useForm } from "react-hook-form";
+import { useForm } from "react-hook-form";
 
 export default function FormularioMenu() {
   const { register, handleSubmit, formState: { errors } } = useForm();
