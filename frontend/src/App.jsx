@@ -13,6 +13,7 @@ export default function App() {
         <Navbar />
         <Routes>
           <Route path="/" element={<InicioMenu />} />
+          <Route path="/admin" element={<PanelAdmin />} />
           <Route path="/admin/login" element={<LoginAdmin />} />
           <Route path="/admin/menus" element={<PanelAdmin />} />
           <Route path="/admin/menus/crear" element={<FormularioMenu />} />

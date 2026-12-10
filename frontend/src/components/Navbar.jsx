@@ -44,7 +44,7 @@ export default function Navbar() {
           <NavLink to="/" end className={linkClass}>
             Carta
           </NavLink>
-          <NavLink to="/admin/login" className={linkClass}>
+          <NavLink to="/admin" className={linkClass}>
             Admin
           </NavLink>
         </div>
