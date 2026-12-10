@@ -2,12 +2,13 @@ import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
 import { conectarDB } from "./config/db.js";
+import categoriaRoutes from "./routes/categoria.routes.js";
 import menuRoutes from "./routes/menu.routes.js";
 
 dotenv.config();
-conectarDB();
 
 const app = express();
+
 app.use(cors());
 app.use(express.json());
 
@@ -15,9 +16,27 @@ app.get("/api/health", (req, res) => {
   res.json({ ok: true, servicio: "menu-restaurante-api" });
 });
 
-app.use("/api/menus", menuRoutes);
+app.use("/api/categorias", categoriaRoutes);
+app.use("/api/menu", menuRoutes);
+
+app.use((err, req, res, next) => {
+  if (err instanceof SyntaxError && err.status === 400 && "body" in err) {
+    return res.status(400).json({ mensaje: "JSON inválido en el cuerpo de la solicitud" });
+  }
+  return res.status(500).json({ mensaje: "Error interno del servidor" });
+});
+
+app.use((req, res) => {
+  res.status(404).json({ mensaje: "Ruta no encontrada" });
+});
 
 const PORT = process.env.PORT || 4000;
-app.listen(PORT, () => {
-  console.log(`Servidor corriendo en http://localhost:${PORT}`);
-});
+
+const iniciarServidor = async () => {
+  await conectarDB();
+  app.listen(PORT, () => {
+    console.log(`Servidor corriendo en http://localhost:${PORT}`);
+  });
+};
+
+iniciarServidor();
