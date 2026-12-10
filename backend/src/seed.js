@@ -1,5 +1,6 @@
 import dotenv from "dotenv";
 import mongoose from "mongoose";
+import { pathToFileURL } from "node:url";
 import Categoria from "./models/Categoria.js";
 import Menu from "./models/Menu.js";
 
@@ -158,53 +159,67 @@ const PLATOS_INICIALES = [
   }
 ];
 
-const ejecutarSeed = async () => {
-  const uri = process.env.MONGO_URI || "mongodb://127.0.0.1:27017/menu_restaurante";
-  const reset = process.argv.includes("--reset");
-
-  try {
-    await mongoose.connect(uri);
-    console.log("Conectado a MongoDB para ejecutar seed...");
-
-    if (reset) {
-      await Menu.deleteMany({});
-      await Categoria.deleteMany({});
-      console.log("Colecciones limpiadas (--reset).");
-    }
-
-    const mapaCategorias = new Map();
-
-    for (const cat of CATEGORIAS_INICIALES) {
-      const doc = await Categoria.findOneAndUpdate(
-        { nombre: cat.nombre },
-        { $set: cat },
-        { upsert: true, new: true, runValidators: true }
-      );
-      mapaCategorias.set(cat.nombre, doc._id);
-    }
-
-    let platosProcesados = 0;
-    for (const plato of PLATOS_INICIALES) {
-      const categoriaId = mapaCategorias.get(plato.categoriaNombre);
-      const { categoriaNombre, ...datosPlato } = plato;
-
-      await Menu.findOneAndUpdate(
-        { nombre: datosPlato.nombre },
-        { $set: { ...datosPlato, categoria: categoriaId } },
-        { upsert: true, new: true, runValidators: true }
-      );
-      platosProcesados += 1;
-    }
-
-    console.log(
-      `Seed completado: ${mapaCategorias.size} categorías y ${platosProcesados} platos listos.`
-    );
-  } catch (error) {
-    console.error("Error al ejecutar el seed:", error.message);
-    process.exitCode = 1;
-  } finally {
-    await mongoose.disconnect();
+export const sembrarDatosIniciales = async ({ reset = false } = {}) => {
+  if (reset) {
+    await Menu.deleteMany({});
+    await Categoria.deleteMany({});
   }
+
+  const mapaCategorias = new Map();
+
+  for (const cat of CATEGORIAS_INICIALES) {
+    const doc = await Categoria.findOneAndUpdate(
+      { nombre: cat.nombre },
+      { $set: cat },
+      { upsert: true, new: true, runValidators: true }
+    );
+    mapaCategorias.set(cat.nombre, doc._id);
+  }
+
+  let platosProcesados = 0;
+  for (const plato of PLATOS_INICIALES) {
+    const categoriaId = mapaCategorias.get(plato.categoriaNombre);
+    const { categoriaNombre, ...datosPlato } = plato;
+
+    await Menu.findOneAndUpdate(
+      { nombre: datosPlato.nombre },
+      { $set: { ...datosPlato, categoria: categoriaId } },
+      { upsert: true, new: true, runValidators: true }
+    );
+    platosProcesados += 1;
+  }
+
+  return {
+    categorias: mapaCategorias.size,
+    platos: platosProcesados
+  };
 };
 
-ejecutarSeed();
+const ejecutadoDirectamente =
+  process.argv[1] &&
+  import.meta.url === pathToFileURL(process.argv[1]).href;
+
+if (ejecutadoDirectamente) {
+  const uri =
+    process.env.MONGO_URI || "mongodb://127.0.0.1:27017/menu_restaurante";
+  const reset = process.argv.includes("--reset");
+
+  (async () => {
+    try {
+      await mongoose.connect(uri);
+      console.log("Conectado a MongoDB para ejecutar seed...");
+      if (reset) {
+        console.log("Colecciones limpiadas (--reset).");
+      }
+      const { categorias, platos } = await sembrarDatosIniciales({ reset });
+      console.log(
+        `Seed completado: ${categorias} categorías y ${platos} platos listos.`
+      );
+    } catch (error) {
+      console.error("Error al ejecutar el seed:", error.message);
+      process.exitCode = 1;
+    } finally {
+      await mongoose.disconnect();
+    }
+  })();
+}
