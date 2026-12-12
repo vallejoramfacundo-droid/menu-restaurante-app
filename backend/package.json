@@ -5,9 +5,9 @@
   "main": "index.js",
   "type": "module",
   "scripts": {
-    "start": "node index",
-    "dev": "node --env-file .env --watch index",
-    "seed": "node --env-file .env src/database/seed.js"
+    "start": "node --use-system-ca index",
+    "dev": "node --use-system-ca --env-file .env --watch index",
+    "seed": "node --use-system-ca --env-file .env src/database/seed.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
