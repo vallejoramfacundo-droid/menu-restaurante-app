@@ -124,3 +124,51 @@ npm --prefix frontend run dev
 npm --prefix frontend run lint
 npm --prefix frontend run build
 ```
+
+---
+
+## Despliegue en producción (Render + Vercel)
+
+### Paso 1 — Desplegar el Backend en Render
+1. Entrá a [Render](https://render.com) → **New + → Web Service** y conectá tu repositorio `vallejoramfacundo-droid/menu-restaurante-app`.
+2. Configurá el servicio:
+   - **Branch:** `main`
+   - **Root Directory:** `backend`
+   - **Runtime:** `Node`
+   - **Build Command:** `npm install`
+   - **Start Command:** `npm start`
+3. Cargá estas **Environment Variables** en Render:
+   | Variable | Valor recomendado |
+   | :--- | :--- |
+   | `NODE_ENV` | `production` *(activa cookies `secure: true` y `sameSite: "none"`)* |
+   | `MONGO_URI` | Tu connection string de MongoDB Atlas (`mongodb+srv://.../menu_restaurante?retryWrites=true&w=majority`) |
+   | `JWT_SECRET` | Clave secreta larga y aleatoria (32+ caracteres) |
+   | `CORS_ORIGINS` | URL de tu frontend en Vercel (ej. `https://menu-restaurante-app.vercel.app`) — sin errores aunque incluya `/` final |
+   | `CLIENT_URL` | Misma URL de Vercel (`https://menu-restaurante-app.vercel.app`) |
+   | `CLOUDINARY_CLOUD_NAME` / `CLOUDINARY_API_KEY` / `CLOUDINARY_API_SECRET` | *(Opcional)* Para subida de archivos de platos a Cloudinary |
+   | `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASS` / `RESTAURANT_EMAIL` | *(Opcional)* Para envío real de correos de verificación y contacto |
+4. En **MongoDB Atlas → Network Access**, permití el acceso desde Render (`0.0.0.0/0` o las IPs salientes de Render).
+5. Al finalizar el deploy, verificá que responda `200 OK`:
+   ```text
+   https://<tu-backend>.onrender.com/api/health
+   ```
+
+### Paso 2 — Desplegar el Frontend en Vercel
+1. Entrá a [Vercel](https://vercel.com) → **Add New… → Project** e importá `vallejoramfacundo-droid/menu-restaurante-app`.
+2. Configurá el proyecto:
+   - **Root Directory:** `frontend`
+   - **Framework Preset:** `Vite`
+   - **Build Command:** `npm run build`
+   - **Output Directory:** `dist`
+   - *(El archivo `frontend/vercel.json` ya está incluido para redirigir todas las rutas SPA a `/index.html` y evitar errores 404 al recargar `/administrador`, `/pedidos`, `/login`, etc.)*
+3. Agregá la variable de entorno en Vercel:
+   | Variable | Valor |
+   | :--- | :--- |
+   | `VITE_API_URL` | `https://<tu-backend>.onrender.com/api` |
+4. Hacé clic en **Deploy**.
+
+### Paso 3 — Conectar CORS y cookies cross-site entre Vercel y Render
+1. Copiá la URL final que generó Vercel (por ejemplo `https://la-brasa-mesa.vercel.app`).
+2. Volvé a Render → **Environment**, actualizá `CORS_ORIGINS` y `CLIENT_URL` con esa URL exacta y guardá los cambios (Render redeploya automáticamente).
+3. El backend ya incluye `app.set("trust proxy", 1)` y cookies `httpOnly` con `secure: true` y `sameSite: "none"` cuando `NODE_ENV=production` (o `produccion`), por lo que el login y `/administrador` funcionan correctamente entre dominios distintos (`vercel.app` ↔ `onrender.com`).
+

@@ -5,32 +5,46 @@ import cookieParser from "cookie-parser";
 import { dirname, join } from "path";
 import { fileURLToPath } from "url";
 
+const normalizarOrigen = (url = "") => url.trim().replace(/\/+$/, "");
+
 class Server {
   constructor() {
     this.app = express();
     this.port = process.env.PORT || 3001;
+    this.app.set("trust proxy", 1);
     this.middlewares();
   }
 
   middlewares() {
-    const allowedOrigins = process.env.CORS_ORIGINS
-      ? process.env.CORS_ORIGINS.split(",")
-          .map((o) => o.trim())
-          .filter(Boolean)
-      : ["http://localhost:5173"];
+    const esProduccion = ["production", "produccion"].includes(
+      (process.env.NODE_ENV || "").trim().toLowerCase()
+    );
+
+    const origenesEnv = (process.env.CORS_ORIGINS || "")
+      .split(",")
+      .map(normalizarOrigen)
+      .filter(Boolean);
+
+    if (process.env.CLIENT_URL) {
+      origenesEnv.push(normalizarOrigen(process.env.CLIENT_URL));
+    }
+
+    const allowedOrigins = new Set(
+      origenesEnv.length > 0 ? origenesEnv : ["http://localhost:5173"]
+    );
 
     this.app.use(
       cors({
         origin: (origin, callback) => {
-          if (!origin || allowedOrigins.includes(origin)) {
+          if (!origin || allowedOrigins.has(normalizarOrigen(origin))) {
             return callback(null, true);
           }
-          return callback(new Error("Origen no permitido por CORS"));
+          return callback(null, false);
         },
         credentials: true,
       })
     );
-    this.app.use(morgan("dev"));
+    this.app.use(morgan(esProduccion ? "combined" : "dev"));
     this.app.use(express.json());
     this.app.use(cookieParser());
 

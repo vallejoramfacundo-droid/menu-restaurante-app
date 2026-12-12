@@ -1,11 +1,20 @@
 import jwt from "jsonwebtoken";
 
-export const cookieOptions = () => ({
-  httpOnly: true,
-  secure: process.env.NODE_ENV === "produccion",
-  sameSite: process.env.NODE_ENV === "produccion" ? "none" : "strict",
-  maxAge: 3600000, // 1 hora
-});
+const esProduccion = () =>
+  ["production", "produccion"].includes(
+    (process.env.NODE_ENV || "").trim().toLowerCase()
+  );
+
+export const cookieOptions = () => {
+  const prod = esProduccion();
+  return {
+    httpOnly: true,
+    secure: prod,
+    sameSite: prod ? "none" : "lax",
+    path: "/",
+    maxAge: 3600000, // 1 hora
+  };
+};
 
 export const firmarToken = (usuario) =>
   jwt.sign(

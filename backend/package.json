@@ -4,8 +4,11 @@
   "description": "API REST MERN — Proyecto Final Menú Restaurante (La Brasa & Mesa · RollingCode School)",
   "main": "index.js",
   "type": "module",
+  "engines": {
+    "node": ">=20.19.0"
+  },
   "scripts": {
-    "start": "node --use-system-ca index",
+    "start": "node index",
     "dev": "node --use-system-ca --env-file .env --watch index",
     "seed": "node --use-system-ca --env-file .env src/database/seed.js"
   },
