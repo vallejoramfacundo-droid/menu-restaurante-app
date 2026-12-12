@@ -1,9 +1,50 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap");
+@import "tailwindcss";
 
-@layer base {
-  body {
-    @apply bg-stone-50 text-stone-900 antialiased;
-  }
+@theme inline {
+  --color-espresso: var(--bg-espresso);
+  --color-card: var(--bg-card);
+  --color-input: var(--bg-input);
+  --color-ember: var(--accent-ember);
+  --color-ember-hover: var(--accent-ember-hover);
+  --color-gold: var(--accent-gold);
+  --color-cream: var(--text-cream);
+  --color-muted: var(--text-muted);
+  --font-sans: "Inter", system-ui, sans-serif;
+  --font-display: "Playfair Display", Georgia, serif;
+}
+
+:root {
+  --bg-espresso: #14110f;
+  --bg-card: #1f1a17;
+  --bg-input: #27211d;
+  --accent-ember: #d95d39;
+  --accent-ember-hover: #c04d2c;
+  --accent-gold: #e8a838;
+  --text-cream: #faf6f0;
+  --text-muted: #b5a99c;
+}
+
+body {
+  @apply min-h-screen bg-espresso font-sans text-cream antialiased;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.bistro-card {
+  @apply rounded-2xl border border-white/10 bg-card p-6 shadow-lg shadow-black/40;
+}
+
+.bistro-input {
+  @apply w-full rounded-lg border border-white/15 bg-input px-4 py-2.5 text-cream placeholder:text-muted focus:border-gold focus:ring-2 focus:ring-gold/40 focus:outline-none;
+}
+
+.btn-ember {
+  @apply inline-flex items-center justify-center gap-2 rounded-lg bg-ember px-5 py-2.5 font-semibold text-cream transition hover:bg-ember-hover focus-visible:ring-2 focus-visible:ring-gold focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60;
+}
+
+.btn-outline-warm {
+  @apply inline-flex items-center justify-center gap-2 rounded-lg border border-gold px-5 py-2.5 font-semibold text-gold transition hover:bg-gold hover:text-espresso focus-visible:ring-2 focus-visible:ring-gold focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60;
 }

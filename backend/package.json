@@ -1,20 +1,26 @@
 {
-  "name": "menu-restaurante-backend",
+  "name": "la-brasa-restaurante-backend",
   "version": "1.0.0",
+  "description": "API REST MERN — Proyecto Final Menú Restaurante (La Brasa & Mesa · RollingCode School)",
+  "main": "index.js",
   "type": "module",
-  "main": "src/index.js",
   "scripts": {
-    "dev": "node --watch-path=src src/index.js",
-    "start": "node src/index.js",
-    "seed": "node src/seed.js"
+    "start": "node index",
+    "dev": "node --env-file .env --watch index",
+    "seed": "node --env-file .env src/database/seed.js"
   },
   "dependencies": {
-    "cors": "^2.8.5",
-    "dotenv": "^16.4.5",
-    "express": "^4.21.0",
-    "mongoose": "^8.7.0"
-  },
-  "devDependencies": {
-    "mongodb-memory-server": "^12.0.0"
+    "bcryptjs": "^3.0.3",
+    "cloudinary": "^2.11.0",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.6",
+    "express": "^5.2.1",
+    "express-validator": "^7.3.2",
+    "jsonwebtoken": "^9.0.3",
+    "mercadopago": "^3.6.2",
+    "mongoose": "^9.10.2",
+    "morgan": "^1.12.1",
+    "multer": "^2.5.0",
+    "nodemailer": "^10.2.1"
   }
 }

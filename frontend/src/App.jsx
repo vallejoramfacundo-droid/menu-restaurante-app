@@ -1,25 +1,69 @@
-import { BrowserRouter, Routes, Route } from "react-router-dom";
-import { AuthProvider } from "./context/AuthContext";
-import Navbar from "./components/Navbar";
-import InicioMenu from "./pages/InicioMenu";
-import LoginAdmin from "./pages/LoginAdmin";
-import PanelAdmin from "./pages/admin/PanelAdmin";
-import FormularioMenu from "./pages/admin/FormularioMenu";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { Loader2 } from "lucide-react";
+import ScrollToTop from "./components/common/ScrollToTop";
+import ProtectorAdmin from "./components/routes/ProtectorAdmin";
+import ProtectorAutenticado from "./components/routes/ProtectorAutenticado";
+import Login from "./components/pages/Login";
+import Home from "./components/pages/Home";
+import Error404 from "./components/pages/Error404";
+import FormularioMenu from "./components/pages/admin/FormularioMenu";
+import { AuthProvider, useAuth } from "./context/AuthContext";
+import { PedidoProvider } from "./context/PedidoContext";
 
-export default function App() {
+const Proximamente = ({ titulo }) => (
+  <section className="mx-auto max-w-lg px-4 py-24 text-center">
+    <h1 className="font-display text-3xl font-bold text-cream">{titulo}</h1>
+    <p className="mt-3 text-muted">Próximamente</p>
+  </section>
+);
+
+const Rutas = () => {
+  const { cargandoSesion } = useAuth();
+  if (cargandoSesion)
+    return (
+      <div role="status" aria-label="Verificando sesión" className="flex min-h-screen items-center justify-center text-gold">
+        <Loader2 className="h-10 w-10 animate-spin" />
+      </div>
+    );
   return (
-    <AuthProvider>
-      <BrowserRouter>
-        <Navbar />
-        <Routes>
-          <Route path="/" element={<InicioMenu />} />
-          <Route path="/admin" element={<PanelAdmin />} />
-          <Route path="/admin/login" element={<LoginAdmin />} />
-          <Route path="/admin/menus" element={<PanelAdmin />} />
-          <Route path="/admin/menus/crear" element={<FormularioMenu />} />
-          <Route path="/admin/menus/editar/:id" element={<FormularioMenu />} />
-        </Routes>
-      </BrowserRouter>
-    </AuthProvider>
+    <main className="min-h-screen">
+      <Routes>
+        <Route path="/" element={<Home />} />
+        <Route path="/login" element={<Login />} />
+        <Route path="/registro" element={<Proximamente titulo="Registro" />} />
+        <Route path="/verificar" element={<Proximamente titulo="Verificar cuenta" />} />
+        <Route path="/pedidos" element={<Proximamente titulo="Mi pedido" />} />
+        <Route path="/nosotros" element={<Proximamente titulo="Nosotros" />} />
+        <Route path="/contacto" element={<Proximamente titulo="Contacto" />} />
+        <Route path="/404" element={<Error404 />} />
+        <Route element={<ProtectorAutenticado />}>
+          <Route path="/cuenta" element={<Proximamente titulo="Mi cuenta" />} />
+        </Route>
+        <Route element={<ProtectorAutenticado soloCliente />}>
+          <Route path="/pago/:id" element={<Proximamente titulo="Pago del pedido" />} />
+          <Route path="/pago/resultado/:estado" element={<Proximamente titulo="Resultado del pago" />} />
+        </Route>
+        <Route path="/administrador" element={<ProtectorAdmin />}>
+          <Route index element={<Proximamente titulo="Panel de administración" />} />
+          <Route path="menus/crear" element={<FormularioMenu />} />
+          <Route path="menus/editar/:id" element={<FormularioMenu />} />
+        </Route>
+        <Route path="/admin" element={<Navigate to="/administrador" replace />} />
+        <Route path="*" element={<Error404 />} />
+      </Routes>
+    </main>
   );
-}
+};
+
+const App = () => (
+  <BrowserRouter>
+    <ScrollToTop />
+    <AuthProvider>
+      <PedidoProvider>
+        <Rutas />
+      </PedidoProvider>
+    </AuthProvider>
+  </BrowserRouter>
+);
+
+export default App;

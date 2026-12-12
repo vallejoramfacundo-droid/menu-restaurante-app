@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>La Brasa & Mesa API | Menú Restaurante</title>
+    <style>
+      body {
+        margin: 0;
+        font-family: system-ui, -apple-system, sans-serif;
+        background: #14110f;
+        color: #faf6f0;
+        display: grid;
+        place-items: center;
+        min-height: 100vh;
+        padding: 1.5rem;
+      }
+      .card {
+        max-width: 600px;
+        background: #1f1a17;
+        border: 1px solid rgba(250, 246, 240, 0.1);
+        border-radius: 14px;
+        padding: 2rem;
+      }
+      h1 {
+        margin-top: 0;
+        color: #e07a5f;
+      }
+      code {
+        background: #2c2520;
+        padding: 0.2rem 0.45rem;
+        border-radius: 4px;
+        color: #f2cc8f;
+      }
+      ul {
+        line-height: 1.9;
+        color: #d6ccc2;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <h1>La Brasa & Mesa — API REST</h1>
+      <p>Backend MERN del Proyecto Final <strong>Menú Restaurante</strong> (RollingCode School).</p>
+      <ul>
+        <li><code>GET /api/menus</code> — Carta paginada con filtros por categoría y búsqueda</li>
+        <li><code>GET /api/categorias</code> — Categorías gastronómicas activas</li>
+        <li><code>POST /api/usuarios/registro</code> — Alta de clientes + correo de bienvenida/verificación</li>
+        <li><code>POST /api/usuarios/login</code> — Login seguro con JWT en cookie HttpOnly</li>
+        <li><code>POST /api/pedidos</code> — Registro de pedidos en BD (estado <code>pendiente</code>)</li>
+        <li><code>PATCH /api/pedidos/:id/estado</code> — Admin cambia pedido a <code>realizado</code></li>
+        <li><code>POST /api/pedidos/:id/pagar</code> — Checkout Mercado Pago SDK v3</li>
+      </ul>
+    </main>
+  </body>
+</html>
