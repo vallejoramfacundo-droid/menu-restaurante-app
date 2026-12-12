@@ -6,6 +6,7 @@ import ProtectorAdmin from "./components/routes/ProtectorAdmin";
 import ProtectorAutenticado from "./components/routes/ProtectorAutenticado";
 import Login from "./components/pages/Login";
 import Home from "./components/pages/Home";
+import Pedidos from "./components/pages/Pedidos";
 import Error404 from "./components/pages/Error404";
 import PanelAdmin from "./components/pages/admin/PanelAdmin";
 import FormularioMenu from "./components/pages/admin/FormularioMenu";
@@ -36,7 +37,7 @@ const Rutas = () => {
           <Route path="/login" element={<Login />} />
           <Route path="/registro" element={<Proximamente titulo="Registro" />} />
           <Route path="/verificar" element={<Proximamente titulo="Verificar cuenta" />} />
-          <Route path="/pedidos" element={<Proximamente titulo="Mi pedido" />} />
+          <Route path="/pedidos" element={<Pedidos />} />
           <Route path="/nosotros" element={<Proximamente titulo="Nosotros" />} />
           <Route path="/contacto" element={<Proximamente titulo="Contacto" />} />
           <Route path="/404" element={<Error404 />} />

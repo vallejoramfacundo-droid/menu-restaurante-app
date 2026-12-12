@@ -2,6 +2,7 @@
 import usuariosRouter from "./usuarios.routes.js";
 import categoriasRouter from "./categorias.routes.js";
 import menusRouter from "./menus.routes.js";
+import pedidosRouter from "./pedidos.routes.js";
 
 const router = Router();
 
@@ -11,5 +12,6 @@ router.get("/health", (_req, res) =>
 router.use("/usuarios", usuariosRouter);
 router.use("/categorias", categoriasRouter);
 router.use("/menus", menusRouter);
+router.use("/pedidos", pedidosRouter);
 
 export default router;

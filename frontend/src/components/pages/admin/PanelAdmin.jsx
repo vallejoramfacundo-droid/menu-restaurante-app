@@ -6,6 +6,7 @@ import {
   Info,
   Loader2,
   Plus,
+  ReceiptText,
   RefreshCw,
   RotateCcw,
   ShieldCheck,
@@ -19,10 +20,12 @@ import {
   restaurarCartaAPI,
 } from "../../../helpers/menusApi";
 import { listarUsuariosAdminAPI } from "../../../helpers/usuariosApi";
+import { listarPedidosAdminAPI } from "../../../helpers/pedidosApi";
 import { SWAL_BISTRO } from "../../../helpers/formato";
 import EstadisticasAdmin from "./EstadisticasAdmin";
 import TabMenusAdmin from "./TabMenusAdmin";
 import TabCategoriasAdmin from "./TabCategoriasAdmin";
+import TabPedidosAdmin from "./TabPedidosAdmin";
 
 const PanelAdmin = () => {
   const { usuarioLogueado } = useAuth();
@@ -30,6 +33,7 @@ const PanelAdmin = () => {
   const [menus, setMenus] = useState([]);
   const [categorias, setCategorias] = useState([]);
   const [usuarios, setUsuarios] = useState([]);
+  const [pedidos, setPedidos] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [restaurando, setRestaurando] = useState(false);
   const [error, setError] = useState("");
@@ -44,10 +48,11 @@ const PanelAdmin = () => {
 
     const obtenerDatos = async () => {
       try {
-        const [resMenus, resCategorias, resUsuarios] = await Promise.all([
+        const [resMenus, resCategorias, resUsuarios, resPedidos] = await Promise.all([
           listarMenusAPI(),
           listarCategoriasAPI({ todas: true }),
           listarUsuariosAdminAPI().catch(() => null),
+          listarPedidosAdminAPI().catch(() => null),
         ]);
 
         if (!resMenus.ok) {
@@ -74,6 +79,14 @@ const PanelAdmin = () => {
           if (activo) {
             setUsuarios(
               Array.isArray(dataUsuarios) ? dataUsuarios : dataUsuarios.usuarios || [],
+            );
+          }
+        }
+        if (resPedidos?.ok) {
+          const dataPedidos = await resPedidos.json().catch(() => []);
+          if (activo) {
+            setPedidos(
+              Array.isArray(dataPedidos) ? dataPedidos : dataPedidos.pedidos || [],
             );
           }
         }
@@ -212,7 +225,7 @@ const PanelAdmin = () => {
         </article>
       </section>
 
-      <EstadisticasAdmin menus={menus} usuarios={usuarios} pedidos={[]} />
+      <EstadisticasAdmin menus={menus} usuarios={usuarios} pedidos={pedidos} />
 
       <div
         role="tablist"
@@ -247,6 +260,20 @@ const PanelAdmin = () => {
           <Tag className="h-4 w-4" aria-hidden="true" />
           Categorías ({categorias.length})
         </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tabActiva === "pedidos"}
+          onClick={() => setTabActiva("pedidos")}
+          className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition cursor-pointer ${
+            tabActiva === "pedidos"
+              ? "bg-ember text-cream"
+              : "border border-white/10 bg-card text-muted hover:text-cream"
+          }`}
+        >
+          <ReceiptText className="h-4 w-4" aria-hidden="true" />
+          Pedidos ({pedidos.length})
+        </button>
       </div>
 
       {cargando ? (
@@ -270,12 +297,14 @@ const PanelAdmin = () => {
         </div>
       ) : tabActiva === "menus" ? (
         <TabMenusAdmin menus={menus} categorias={categorias} onRecargar={cargarDatos} />
-      ) : (
+      ) : tabActiva === "categorias" ? (
         <TabCategoriasAdmin
           categorias={categorias}
           menus={menus}
           onRecargar={cargarDatos}
         />
+      ) : (
+        <TabPedidosAdmin pedidos={pedidos} onRecargar={cargarDatos} />
       )}
     </div>
   );
