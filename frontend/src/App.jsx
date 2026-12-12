@@ -2,6 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { Loader2 } from "lucide-react";
 import ScrollToTop from "./components/common/ScrollToTop";
 import Navbar from "./components/common/Navbar";
+import Footer from "./components/common/Footer";
 import ProtectorAdmin from "./components/routes/ProtectorAdmin";
 import ProtectorAutenticado from "./components/routes/ProtectorAutenticado";
 import Login from "./components/pages/Login";
@@ -9,6 +10,9 @@ import Registro from "./components/pages/Registro";
 import Verificar from "./components/pages/Verificar";
 import Home from "./components/pages/Home";
 import Pedidos from "./components/pages/Pedidos";
+import Cuenta from "./components/pages/Cuenta";
+import Nosotros from "./components/pages/Nosotros";
+import Contacto from "./components/pages/Contacto";
 import Error404 from "./components/pages/Error404";
 import PanelAdmin from "./components/pages/admin/PanelAdmin";
 import FormularioMenu from "./components/pages/admin/FormularioMenu";
@@ -31,20 +35,20 @@ const Rutas = () => {
       </div>
     );
   return (
-    <>
+    <div className="flex min-h-screen flex-col">
       <Navbar />
-      <main className="min-h-screen">
+      <main className="flex-1">
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/login" element={<Login />} />
           <Route path="/registro" element={<Registro />} />
           <Route path="/verificar" element={<Verificar />} />
           <Route path="/pedidos" element={<Pedidos />} />
-          <Route path="/nosotros" element={<Proximamente titulo="Nosotros" />} />
-          <Route path="/contacto" element={<Proximamente titulo="Contacto" />} />
+          <Route path="/nosotros" element={<Nosotros />} />
+          <Route path="/contacto" element={<Contacto />} />
           <Route path="/404" element={<Error404 />} />
           <Route element={<ProtectorAutenticado />}>
-            <Route path="/cuenta" element={<Proximamente titulo="Mi cuenta" />} />
+            <Route path="/cuenta" element={<Cuenta />} />
           </Route>
           <Route element={<ProtectorAutenticado soloCliente />}>
             <Route path="/pago/:id" element={<Proximamente titulo="Pago del pedido" />} />
@@ -59,7 +63,8 @@ const Rutas = () => {
           <Route path="*" element={<Error404 />} />
         </Routes>
       </main>
-    </>
+      <Footer />
+    </div>
   );
 };
 

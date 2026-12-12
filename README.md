@@ -1,125 +1,126 @@
-# Menú Restaurante App
+# La Brasa & Mesa — Menú Restaurante App
 
-Aplicación web full-stack de **carta digital y panel de administración** para un restaurante, desarrollada de forma individual asumiendo los roles de **Scrum Master**, **Tech Leader** y **Desarrollador**.
+Aplicación web full-stack (MERN) de **carta digital, gestión de pedidos y panel de administración** para el restaurante **La Brasa & Mesa**.
 
 ---
 
-## Arquitectura del MVP
-
-El proyecto está organizado como un monorepo con dos aplicaciones independientes:
+## Arquitectura del Monorepo
 
 ```text
 menu-restaurante-app/
-├── backend/    # API REST con Node.js, Express y Mongoose (puerto 4000)
-└── frontend/   # SPA con React, Vite, React Hook Form y Tailwind CSS (puerto 5173)
+├── backend/    # API REST con Node.js (ESM), Express 5 y Mongoose 9 (puerto 3001)
+└── frontend/   # SPA con React 19, Vite 8, Tailwind CSS 4 y React Router 7 (puerto 5173)
 ```
 
-### Backend (`backend/` — Puerto `4000`)
-- **Stack:** Node.js (ESM), Express, Mongoose, CORS y `dotenv`.
+### Backend (`backend/` — Puerto `3001`)
+- **Stack:** Node.js (ESM), Express 5, Mongoose 9 (MongoDB Atlas / local), `bcryptjs`, `jsonwebtoken` (cookies `httpOnly`), `cookie-parser`, `cors`, `express-validator`, `multer` (memoria), `cloudinary`, `nodemailer` y `morgan`.
 - **Modelos de datos:**
-  - `Categoria`: `nombre` (único y requerido), `descripcion`, `orden`, `activa` y `timestamps`.
-  - `Menu`: `nombre`, `descripcion`, `precio` (`min: 0`), `imagen` (URL), `categoria` (referencia `ObjectId` a `Categoria`), `disponible`, `destacado` y `timestamps`.
-- **Base de datos y respaldo automático en desarrollo:**
-  - Intenta conectarse a la URI definida en `MONGO_URI` (MongoDB local o MongoDB Atlas) con un timeout de selección rápido (`3 s`).
-  - Si `MONGO_URI` local (`127.0.0.1:27017`) no está disponible en desarrollo —o si se define `USE_MEMORY_DB=true`—, inicia automáticamente una instancia temporal en memoria con **`mongodb-memory-server`** (devDependency) y ejecuta el **seed inicial** (5 categorías y 13 platos de ejemplo) para poder probar toda la aplicación sin instalar MongoDB localmente.
-  - En producción (`NODE_ENV=production`), exige una conexión válida a `MONGO_URI`.
+  - `Usuario`: `nombre`, `email` (único), `password` (hasheado), `rol` (`cliente` | `admin`), `estado` (`activo` | `inactivo`), `isVerified`, `verificationCode`, `verificationExpires`, `cantidadPedidos`.
+  - `Categoria`: `nombre` (único, 2–60 caracteres), `estado` (`activa` | `inactiva`).
+  - `Menu`: `nombre` (único), `precio` (`50..1.000.000`), `categoria`, `detalle`, `estado` (`disponible` | `no_disponible`), `imagen` (URL o Cloudinary), `ingredientes`, `etiquetas` (`Vegetariano`, `Vegano`, `Sin TACC`, `Picante`, `Recomendado del Chef`), `vecesPedido`.
+  - `Pedido`: `usuario` (ref `Usuario`), `fecha`, `mesa` (`1..50` opcional), `menus` (snapshot de platos y precios), `costoTotal`, `estado` (`pendiente` | `realizado` | `cancelado`), `estadoPago`, `notas`.
+- **Seed inicial (`npm run seed`):** carga 6 categorías, 14 platos iniciales sin duplicados y crea las cuentas opcionales definidas en `SEED_ADMIN_*` / `SEED_CLIENT_*`.
 
 ### Frontend (`frontend/` — Puerto `5173`)
-- **Stack:** React 18, Vite 5, React Router DOM 6, React Hook Form 7 y Tailwind CSS 3 (PostCSS + Autoprefixer).
-- **Cliente API:** centralizado en `frontend/src/services/api.js`, apuntando por defecto a `http://localhost:4000/api` (configurable con `VITE_API_URL`).
-- **Funcionalidades:**
-  - **Carta pública:** buscador en tiempo real por nombre o descripción, pestañas de filtro por categoría activa, tarjetas responsivas con fallback elegante de imagen, precios formateados en ARS, etiquetas de *Destacado* y *No disponible*, y estados de carga, error y lista vacía.
-  - **Panel de administración:** pestañas separadas para **Platos** y **Categorías**, formularios con validación (`react-hook-form`), vista previa en vivo de imágenes, toggles rápidos de disponibilidad/destacado/activo y eliminación con confirmación.
+- **Stack:** React 19, Vite 8, Tailwind CSS 4 (`@tailwindcss/vite`), React Router DOM 7, React Hook Form 7, Lucide React y SweetAlert2.
+- **Funcionalidades principales:**
+  - **Carta pública (`/`):** búsqueda con debounce (`350 ms`), filtros por categoría y etiquetas dietarias, toggle *Solo disponibles*, ordenamiento, paginación y armado de pedido en tiempo real.
+  - **Pedidos (`/pedidos`):** revisión de selección (`PedidoContext`), selector de mesa, notas para cocina, confirmación real en MongoDB Atlas e historial con cancelación de pedidos pendientes.
+  - **Autenticación y cuenta (`/login`, `/registro`, `/verificar`, `/cuenta`):** registro con checklist visual de contraseña fuerte, verificación por código de 6 dígitos con reenvío y cooldown, sesión persistente por cookie `httpOnly` y edición de perfil.
+  - **Institucional (`/nosotros`, `/contacto`):** historia de La Brasa & Mesa y formulario de contacto conectado al backend.
+  - **Panel de Administración (`/administrador`, `/administrador/menus/crear`, `/administrador/menus/editar/:id`):** estadísticas en tiempo real, gestión completa de **Menús** (alta/edición con archivo a Cloudinary o URL, disponibilidad y baja), **Categorías** (alta, renombrado, estado y baja), **Pedidos** (filtros y cambio de estado) y restauración de la carta base.
 
 ---
 
 ## Rutas principales
 
 ### Frontend (`http://localhost:5173`)
-| Ruta | Descripción |
-| :--- | :--- |
-| `/` | Carta pública del restaurante con buscador y filtros por categoría |
-| `/admin` | Panel de administración (CRUD de Platos y Categorías) |
-| `/admin/menus/crear` | Formulario directo de creación de plato |
-| `/admin/menus/editar/:id` | Formulario directo de edición de plato |
-
-### API Backend (`http://localhost:4000`)
-| Método | Endpoint | Descripción |
+| Ruta | Acceso | Descripción |
 | :--- | :--- | :--- |
-| `GET` | `/api/health` | Estado de la API y modo de base de datos (`mongodb` o `memoria`) |
-| `GET` | `/api/categorias` | Listar categorías ordenadas por `orden` y `nombre` (soporta `?activa=true\|false`) |
-| `GET` | `/api/categorias/:id` | Obtener una categoría por ID |
-| `POST` | `/api/categorias` | Crear categoría (`nombre` único) |
-| `PUT` | `/api/categorias/:id` | Actualizar categoría |
-| `DELETE` | `/api/categorias/:id` | Eliminar categoría (devuelve `409` si tiene platos asociados) |
-| `GET` | `/api/menu` | Listar platos con `categoria` poblada (`nombre`, `orden`). Soporta `?categoria=<ObjectId>&disponible=true\|false&destacado=true\|false` |
-| `GET` | `/api/menu/:id` | Obtener un plato por ID |
-| `POST` | `/api/menu` | Crear plato validando que la categoría exista |
-| `PUT` | `/api/menu/:id` | Actualizar plato |
-| `DELETE` | `/api/menu/:id` | Eliminar plato |
+| `/` | Público | Carta digital con búsqueda, filtros, orden y paginación |
+| `/pedidos` | Público / Cliente | Carrito de pedido, confirmación e historial personal |
+| `/login` | Público | Inicio de sesión con redirección por rol |
+| `/registro` | Público | Alta de nueva cuenta de cliente |
+| `/verificar` | Público | Verificación de cuenta con código de 6 dígitos y reenvío |
+| `/cuenta` | Autenticado | Perfil personal y cambio de nombre/contraseña |
+| `/nosotros` | Público | Historia y pilares gastronómicos de La Brasa & Mesa |
+| `/contacto` | Público | Formulario de consultas y datos de atención |
+| `/administrador` | Admin | Panel de administración (Estadísticas, Menús, Categorías y Pedidos) |
+| `/administrador/menus/crear` | Admin | Alta de nuevo plato con subida de imagen |
+| `/administrador/menus/editar/:id` | Admin | Edición de plato existente |
+
+### API Backend (`http://localhost:3001/api`)
+| Método | Endpoint | Acceso | Descripción |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/health` | Público | Estado de la API |
+| `POST` | `/api/usuarios/registro` | Público | Registro de usuario + código de verificación |
+| `POST` | `/api/usuarios/verificar` | Público | Verificación de cuenta por código |
+| `POST` | `/api/usuarios/nuevo-codigo` | Público | Reenvío de código de verificación |
+| `POST` | `/api/usuarios/login` | Público | Login y emisión de cookie JWT `httpOnly` |
+| `POST` | `/api/usuarios/logout` | Autenticado | Cierre de sesión |
+| `GET` / `PUT` | `/api/usuarios/perfil` | Autenticado | Consulta y actualización del perfil propio |
+| `POST` | `/api/usuarios/contacto` | Público | Envío de consulta web |
+| `GET` / `POST` / `PATCH` / `DELETE` | `/api/usuarios` | Admin | ABM y estado de usuarios |
+| `GET` | `/api/categorias` | Público | Categorías activas (soporta `?todas=true` y `?estado=`) |
+| `POST` / `PUT` / `PATCH` / `DELETE` | `/api/categorias/:id` | Admin | CRUD y cambio de estado (`/:id/estado`) de categorías |
+| `GET` | `/api/menus` | Público | Listado con filtros, orden y paginación (`pagina`, `limite`) |
+| `GET` | `/api/menus/:id` | Público | Detalle de un plato por ID |
+| `POST` / `PUT` / `PATCH` / `DELETE` | `/api/menus/:id` | Admin | CRUD (JSON o `FormData` con Cloudinary), `/:id/estado` y `/restaurar-carta` |
+| `POST` | `/api/pedidos` | Cliente | Crear pedido validando precios y stock en servidor |
+| `GET` | `/api/pedidos/mios` | Autenticado | Historial de pedidos del usuario actual |
+| `GET` | `/api/pedidos` | Admin | Todos los pedidos (soporta `?estado=`) |
+| `GET` | `/api/pedidos/:id` | Dueño / Admin | Detalle de pedido por ID |
+| `PATCH` | `/api/pedidos/:id/estado` | Admin | Cambiar estado (`pendiente`, `realizado`, `cancelado`) |
+| `PATCH` | `/api/pedidos/:id/cancelar` | Dueño / Admin | Cancelar un pedido en estado `pendiente` |
 
 ---
 
-## Configuración de entorno
-
-1. Copiá el archivo de ejemplo en `backend/`:
-   ```powershell
-   Copy-Item backend\.env.example backend\.env
-   ```
-2. Variables disponibles en `backend/.env` (archivo ignorado por Git):
-   ```env
-   PORT=4000
-   MONGO_URI=mongodb://127.0.0.1:27017/menu_restaurante
-   # Opcional: forzar base en memoria en desarrollo
-   # USE_MEMORY_DB=true
-   ```
-   - Para usar **MongoDB Atlas**, reemplazá `MONGO_URI` por tu connection string `mongodb+srv://...`.
-   - En `frontend/`, opcionalmente podés definir `VITE_API_URL` en `frontend/.env` si el backend corre en otra URL.
-
----
-
-## Instalación y ejecución
+## Instalación y ejecución local
 
 ### 1. Instalar dependencias
 ```powershell
-cd backend
-npm install
+npm --prefix backend install
+npm --prefix frontend install
+```
+*(En Windows con proxy o certificados corporativos/antivirus, anteponer `$env:NODE_OPTIONS='--use-system-ca'` si `npm` reporta error TLS.)*
 
-cd ..\frontend
-npm install
+### 2. Configurar variables de entorno
+Copiá los ejemplos (los archivos `.env` están ignorados por Git):
+```powershell
+Copy-Item backend\.env.example backend\.env
+Copy-Item frontend\.env.example frontend\.env
+```
+Variables mínimas requeridas en `backend/.env`:
+```env
+PORT=3001
+MONGO_URI=mongodb+srv://<usuario>:<password>@<cluster>.mongodb.net/menu_restaurante?retryWrites=true&w=majority
+JWT_SECRET=<clave_secreta_larga>
+NODE_ENV=desarrollo
+CORS_ORIGINS=http://localhost:5173
+CLIENT_URL=http://localhost:5173
+RESTAURANT_EMAIL=contacto@labrasaymesa.com
+```
+Opcionales: `SEED_ADMIN_*`, `SEED_CLIENT_*`, `CLOUDINARY_*` y `SMTP_*`.  
+*(Si no configurás `SMTP_*` en desarrollo, el backend imprime el código de verificación de 6 dígitos en la consola local.)*
+
+### 3. Cargar datos iniciales (Seed)
+```powershell
+npm --prefix backend run seed
 ```
 
-### 2. Cargar datos iniciales (Seed)
-Si usás una instancia persistente de MongoDB (local o Atlas), podés cargar las 5 categorías y 13 platos de ejemplo con:
+### 4. Levantar Backend y Frontend en desarrollo
 ```powershell
-cd backend
-npm run seed
-```
-*(Opcional: `node src/seed.js --reset` limpia las colecciones antes de sembrar. Si el backend arranca en modo memoria con `mongodb-memory-server`, este seed se ejecuta automáticamente.)*
+# Terminal 1 — API en http://localhost:3001
+npm --prefix backend run dev
 
-### 3. Levantar el backend (puerto `4000`)
-```powershell
-cd backend
-npm run dev
-```
-> En Windows con certificados corporativos o antivirus que intercepten TLS, la primera descarga del binario de `mongodb-memory-server` puede requerir:
-> ```powershell
-> $env:NODE_OPTIONS="--use-system-ca"; npm run dev
-> ```
-
-### 4. Levantar el frontend (puerto `5173`)
-En otra terminal:
-```powershell
-cd frontend
-npm run dev
+# Terminal 2 — SPA en http://localhost:5173
+npm --prefix frontend run dev
 ```
 
-Abrí en tu navegador:
-- **Carta pública:** `http://localhost:5173/`
-- **Panel de administración:** `http://localhost:5173/admin`
+*(Los scripts de `backend/package.json` incluyen `--use-system-ca` para validar TLS contra el almacén de certificados del sistema al conectar con MongoDB Atlas en Windows.)*
 
-### 5. Build de producción del frontend
+### 5. Scripts de calidad (Frontend)
 ```powershell
-cd frontend
-npm run build
+npm --prefix frontend run lint
+npm --prefix frontend run build
 ```
