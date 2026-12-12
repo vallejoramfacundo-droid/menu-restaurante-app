@@ -1,11 +1,13 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { Loader2 } from "lucide-react";
 import ScrollToTop from "./components/common/ScrollToTop";
+import Navbar from "./components/common/Navbar";
 import ProtectorAdmin from "./components/routes/ProtectorAdmin";
 import ProtectorAutenticado from "./components/routes/ProtectorAutenticado";
 import Login from "./components/pages/Login";
 import Home from "./components/pages/Home";
 import Error404 from "./components/pages/Error404";
+import PanelAdmin from "./components/pages/admin/PanelAdmin";
 import FormularioMenu from "./components/pages/admin/FormularioMenu";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { PedidoProvider } from "./context/PedidoContext";
@@ -26,32 +28,35 @@ const Rutas = () => {
       </div>
     );
   return (
-    <main className="min-h-screen">
-      <Routes>
-        <Route path="/" element={<Home />} />
-        <Route path="/login" element={<Login />} />
-        <Route path="/registro" element={<Proximamente titulo="Registro" />} />
-        <Route path="/verificar" element={<Proximamente titulo="Verificar cuenta" />} />
-        <Route path="/pedidos" element={<Proximamente titulo="Mi pedido" />} />
-        <Route path="/nosotros" element={<Proximamente titulo="Nosotros" />} />
-        <Route path="/contacto" element={<Proximamente titulo="Contacto" />} />
-        <Route path="/404" element={<Error404 />} />
-        <Route element={<ProtectorAutenticado />}>
-          <Route path="/cuenta" element={<Proximamente titulo="Mi cuenta" />} />
-        </Route>
-        <Route element={<ProtectorAutenticado soloCliente />}>
-          <Route path="/pago/:id" element={<Proximamente titulo="Pago del pedido" />} />
-          <Route path="/pago/resultado/:estado" element={<Proximamente titulo="Resultado del pago" />} />
-        </Route>
-        <Route path="/administrador" element={<ProtectorAdmin />}>
-          <Route index element={<Proximamente titulo="Panel de administración" />} />
-          <Route path="menus/crear" element={<FormularioMenu />} />
-          <Route path="menus/editar/:id" element={<FormularioMenu />} />
-        </Route>
-        <Route path="/admin" element={<Navigate to="/administrador" replace />} />
-        <Route path="*" element={<Error404 />} />
-      </Routes>
-    </main>
+    <>
+      <Navbar />
+      <main className="min-h-screen">
+        <Routes>
+          <Route path="/" element={<Home />} />
+          <Route path="/login" element={<Login />} />
+          <Route path="/registro" element={<Proximamente titulo="Registro" />} />
+          <Route path="/verificar" element={<Proximamente titulo="Verificar cuenta" />} />
+          <Route path="/pedidos" element={<Proximamente titulo="Mi pedido" />} />
+          <Route path="/nosotros" element={<Proximamente titulo="Nosotros" />} />
+          <Route path="/contacto" element={<Proximamente titulo="Contacto" />} />
+          <Route path="/404" element={<Error404 />} />
+          <Route element={<ProtectorAutenticado />}>
+            <Route path="/cuenta" element={<Proximamente titulo="Mi cuenta" />} />
+          </Route>
+          <Route element={<ProtectorAutenticado soloCliente />}>
+            <Route path="/pago/:id" element={<Proximamente titulo="Pago del pedido" />} />
+            <Route path="/pago/resultado/:estado" element={<Proximamente titulo="Resultado del pago" />} />
+          </Route>
+          <Route path="/administrador" element={<ProtectorAdmin />}>
+            <Route index element={<PanelAdmin />} />
+            <Route path="menus/crear" element={<FormularioMenu />} />
+            <Route path="menus/editar/:id" element={<FormularioMenu />} />
+          </Route>
+          <Route path="/admin" element={<Navigate to="/administrador" replace />} />
+          <Route path="*" element={<Error404 />} />
+        </Routes>
+      </main>
+    </>
   );
 };
 

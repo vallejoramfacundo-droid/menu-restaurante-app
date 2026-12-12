@@ -1,0 +1,209 @@
+import { useState } from "react";
+import { Link, NavLink, useNavigate } from "react-router-dom";
+import {
+  Flame,
+  LogIn,
+  LogOut,
+  Menu,
+  ShieldCheck,
+  ShoppingBag,
+  User,
+  X,
+} from "lucide-react";
+import { useAuth } from "../../context/AuthContext";
+import { usePedido } from "../../context/PedidoContext";
+
+const claseEnlace = ({ isActive }) =>
+  `inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition ${
+    isActive
+      ? "bg-ember/15 text-gold"
+      : "text-muted hover:bg-white/5 hover:text-cream"
+  }`;
+
+const Navbar = () => {
+  const { usuarioLogueado, esAdmin, logout } = useAuth();
+  const { totalUnidades } = usePedido();
+  const navigate = useNavigate();
+  const [menuAbierto, setMenuAbierto] = useState(false);
+
+  const cerrarMenu = () => setMenuAbierto(false);
+
+  const manejarLogout = async () => {
+    cerrarMenu();
+    await logout();
+    navigate("/");
+  };
+
+  return (
+    <header className="sticky top-0 z-40 border-b border-white/10 bg-espresso/95 backdrop-blur-md">
+      <nav
+        aria-label="Navegación principal"
+        className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3"
+      >
+        <Link
+          to="/"
+          onClick={cerrarMenu}
+          className="inline-flex items-center gap-2.5 text-cream transition hover:opacity-90"
+        >
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-ember/20 text-ember">
+            <Flame className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <span className="font-display text-lg font-bold tracking-tight sm:text-xl">
+            La Brasa <span className="text-gold">&amp;</span> Mesa
+          </span>
+        </Link>
+
+        <div className="hidden items-center gap-1 md:flex">
+          <NavLink to="/" end className={claseEnlace}>
+            Carta
+          </NavLink>
+
+          {!esAdmin && (
+            <NavLink to="/pedidos" className={claseEnlace}>
+              <ShoppingBag className="h-4 w-4" aria-hidden="true" />
+              <span>Mi pedido</span>
+              {totalUnidades > 0 && (
+                <span className="ml-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-ember px-1.5 text-xs font-bold text-cream">
+                  {totalUnidades}
+                </span>
+              )}
+            </NavLink>
+          )}
+
+          {esAdmin && (
+            <NavLink to="/administrador" className={claseEnlace}>
+              <ShieldCheck className="h-4 w-4 text-gold" aria-hidden="true" />
+              <span>Panel Admin</span>
+            </NavLink>
+          )}
+
+          <NavLink to="/nosotros" className={claseEnlace}>
+            Nosotros
+          </NavLink>
+          <NavLink to="/contacto" className={claseEnlace}>
+            Contacto
+          </NavLink>
+        </div>
+
+        <div className="hidden items-center gap-3 md:flex">
+          {usuarioLogueado ? (
+            <>
+              <Link
+                to={esAdmin ? "/administrador" : "/cuenta"}
+                className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-card px-3 py-1.5 text-xs text-cream transition hover:border-gold/50"
+              >
+                <User className="h-3.5 w-3.5 text-gold" aria-hidden="true" />
+                <span className="max-w-36 truncate font-medium">
+                  {usuarioLogueado.nombre}
+                </span>
+                <span className="rounded-full bg-gold/15 px-2 py-0.5 text-[10px] font-semibold uppercase text-gold">
+                  {esAdmin ? "Admin" : "Cliente"}
+                </span>
+              </Link>
+              <button
+                type="button"
+                onClick={manejarLogout}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 px-3 py-2 text-xs font-semibold text-muted transition hover:border-ember hover:text-cream cursor-pointer"
+              >
+                <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                Salir
+              </button>
+            </>
+          ) : (
+            <Link to="/login" className="btn-ember px-4 py-2 text-sm">
+              <LogIn className="h-4 w-4" aria-hidden="true" />
+              Iniciar sesión
+            </Link>
+          )}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setMenuAbierto((prev) => !prev)}
+          aria-expanded={menuAbierto}
+          aria-label={menuAbierto ? "Cerrar menú" : "Abrir menú"}
+          className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-white/15 text-cream transition hover:border-gold md:hidden cursor-pointer"
+        >
+          {menuAbierto ? (
+            <X className="h-5 w-5" aria-hidden="true" />
+          ) : (
+            <Menu className="h-5 w-5" aria-hidden="true" />
+          )}
+        </button>
+      </nav>
+
+      {menuAbierto && (
+        <div className="border-t border-white/10 bg-card px-4 py-4 md:hidden">
+          <div className="flex flex-col gap-1.5">
+            <NavLink to="/" end onClick={cerrarMenu} className={claseEnlace}>
+              Carta
+            </NavLink>
+
+            {!esAdmin && (
+              <NavLink to="/pedidos" onClick={cerrarMenu} className={claseEnlace}>
+                <ShoppingBag className="h-4 w-4" aria-hidden="true" />
+                <span>Mi pedido</span>
+                {totalUnidades > 0 && (
+                  <span className="ml-1 rounded-full bg-ember px-2 py-0.5 text-xs font-bold text-cream">
+                    {totalUnidades}
+                  </span>
+                )}
+              </NavLink>
+            )}
+
+            {esAdmin && (
+              <NavLink
+                to="/administrador"
+                onClick={cerrarMenu}
+                className={claseEnlace}
+              >
+                <ShieldCheck className="h-4 w-4 text-gold" aria-hidden="true" />
+                <span>Panel Admin</span>
+              </NavLink>
+            )}
+
+            <NavLink to="/nosotros" onClick={cerrarMenu} className={claseEnlace}>
+              Nosotros
+            </NavLink>
+            <NavLink to="/contacto" onClick={cerrarMenu} className={claseEnlace}>
+              Contacto
+            </NavLink>
+
+            <div className="mt-3 border-t border-white/10 pt-3">
+              {usuarioLogueado ? (
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2 text-xs text-cream">
+                    <User className="h-4 w-4 text-gold" aria-hidden="true" />
+                    <span className="font-medium">{usuarioLogueado.nombre}</span>
+                    <span className="rounded-full bg-gold/15 px-2 py-0.5 text-[10px] font-semibold uppercase text-gold">
+                      {esAdmin ? "Admin" : "Cliente"}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={manejarLogout}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 px-3 py-1.5 text-xs font-semibold text-muted hover:border-ember hover:text-cream cursor-pointer"
+                  >
+                    <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                    Salir
+                  </button>
+                </div>
+              ) : (
+                <Link
+                  to="/login"
+                  onClick={cerrarMenu}
+                  className="btn-ember w-full text-sm"
+                >
+                  <LogIn className="h-4 w-4" aria-hidden="true" />
+                  Iniciar sesión
+                </Link>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </header>
+  );
+};
+
+export default Navbar;
