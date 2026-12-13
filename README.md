@@ -2,6 +2,13 @@
 
 Aplicación web full-stack (MERN) de **carta digital, gestión de pedidos y panel de administración** para el restaurante **La Brasa & Mesa**.
 
+## Enlaces en vivo (Producción)
+- **Frontend (Vercel):** https://menu-restaurante-app-drab.vercel.app
+- **Backend API (Render):** https://la-brasa-mesa-backend-l0nm.onrender.com
+- **Health Check API:** https://la-brasa-mesa-backend-l0nm.onrender.com/api/health
+- **Repositorio GitHub:** https://github.com/vallejoramfacundo-droid/menu-restaurante-app
+- **Tablero Trello:** https://trello.com/b/DwsJf3jt/men%C3%BA-restaurante-proyecto-individual
+
 ---
 
 ## Arquitectura del Monorepo
