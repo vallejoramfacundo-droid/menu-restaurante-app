@@ -272,7 +272,7 @@ const Home = () => {
         <div>
           <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.2em] text-gold">
             <Flame className="h-4 w-4 text-ember" aria-hidden="true" />
-            La Brasa &amp; Mesa
+            Para compartir y disfrutar
           </p>
           <h1 className="mt-1 font-display text-3xl font-bold text-cream sm:text-4xl">
             Nuestra Carta

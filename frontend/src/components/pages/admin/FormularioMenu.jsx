@@ -248,7 +248,7 @@ const FormularioMenu = () => {
           <p className="mt-1 text-sm text-muted">
             {modoEditar
               ? "Actualizá los datos, etiquetas o imagen del plato seleccionado."
-              : "Completá los datos para sumar un nuevo plato a la carta de La Brasa & Mesa."}
+              : "Completá los datos para sumar un nuevo plato a la carta de Para compartir y disfrutar."}
           </p>
         </div>
       </div>

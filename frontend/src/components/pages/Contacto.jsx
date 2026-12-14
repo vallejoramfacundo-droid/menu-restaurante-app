@@ -221,7 +221,7 @@ const Contacto = () => {
                 <Mail className="mt-0.5 h-5 w-5 shrink-0 text-gold" aria-hidden="true" />
                 <div>
                   <p className="font-semibold text-cream">Correo</p>
-                  <p>contacto@labrasaymesa.com</p>
+                  <p>contacto@paracompartirydisfrutar.com</p>
                 </div>
               </li>
             </ul>

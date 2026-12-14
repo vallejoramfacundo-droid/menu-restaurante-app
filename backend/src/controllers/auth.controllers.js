@@ -22,7 +22,7 @@ export const registrarUsuario = async (req, res) => {
     });
     const mail = await enviarCorreo({
       to: u.email,
-      subject: "¡Bienvenido a La Brasa & Mesa! Verifica tu cuenta",
+      subject: "¡Bienvenido a Para compartir y disfrutar! Verifica tu cuenta",
       html: templateVerificacion({ nombre: u.nombre, codigo }),
     });
     if (mail?.skipped) console.info(`[Código verificación local] ${u.email} -> ${codigo}`);
@@ -66,7 +66,7 @@ export const solicitarNuevoCodigo = async (req, res) => {
     await Usuario.findByIdAndUpdate(u._id, { $set: { verificationCode: codigo, verificationExpires: expira } });
     const mail = await enviarCorreo({
       to: u.email,
-      subject: "Nuevo código de verificación — La Brasa & Mesa",
+      subject: "Nuevo código de verificación — Para compartir y disfrutar",
       html: templateVerificacion({ nombre: u.nombre, codigo, esReenvio: true }),
     });
     if (mail?.skipped) console.info(`[Nuevo código local] ${u.email} -> ${codigo}`);

@@ -55,7 +55,7 @@ class Server {
   listen() {
     this.app.listen(this.port, () => {
       console.info(
-        `Servidor La Brasa & Mesa activo en http://localhost:${this.port}`
+        `Servidor Para compartir y disfrutar activo en http://localhost:${this.port}`
       );
     });
   }

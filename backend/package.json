@@ -1,7 +1,7 @@
 {
   "name": "la-brasa-restaurante-backend",
   "version": "1.0.0",
-  "description": "API REST MERN — Proyecto Final Menú Restaurante (La Brasa & Mesa · RollingCode School)",
+  "description": "API REST MERN — Proyecto Final Menú Restaurante (Para compartir y disfrutar)",
   "main": "index.js",
   "type": "module",
   "engines": {

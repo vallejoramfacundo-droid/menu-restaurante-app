@@ -40,7 +40,7 @@ const Nosotros = () => (
           El fuego lento como punto de encuentro
         </h1>
         <p className="text-base leading-relaxed text-muted">
-          <strong className="text-cream">La Brasa &amp; Mesa</strong> nació con la idea de unir lo
+          <strong className="text-cream">Para compartir y disfrutar</strong> nació con la idea de unir lo
           mejor de la parrilla argentina y la cocina de bistró en un espacio cercano. Cada plato de
           nuestra carta está pensado para compartir: desde empanadas cortadas a cuchillo y cortes a
           la leña hasta pastas caseras, ensaladas tibias y postres clásicos.

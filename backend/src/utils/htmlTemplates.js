@@ -9,7 +9,7 @@ export const templateVerificacion = ({ nombre, codigo, esReenvio = false }) => {
   const titulo = esReenvio ? `Hola, ${n}` : `¡Registro exitoso, ${n}!`;
   const msg = esReenvio
     ? "Tu nuevo código de verificación (vence en 15 minutos) es:"
-    : "Gracias por sumarte a <strong>La Brasa &amp; Mesa</strong>. Usá este código para activar tu cuenta (vence en 15 minutos):";
+    : "Gracias por sumarte a <strong>Para compartir y disfrutar</strong>. Usá este código para activar tu cuenta (vence en 15 minutos):";
   return `<div ${BOX}><h2 style="color:#e07a5f">${titulo}</h2><p>${msg}</p><p style="font-size:28px;font-weight:bold;letter-spacing:4px;color:#f2cc8f">${escaparHtml(codigo)}</p></div>`;
 };
 

@@ -115,11 +115,11 @@ export const borrarUsuario = async (req, res) => {
 export const enviarContacto = async (req, res) => {
   try {
     const { nombre, email, mensaje } = req.body;
-    const correoRestaurante = process.env.RESTAURANT_EMAIL || "contacto@labrasaymesa.com";
+    const correoRestaurante = process.env.RESTAURANT_EMAIL || "contacto@paracompartirydisfrutar.com";
     await Promise.all([
       enviarCorreo({
         to: email,
-        subject: "Recibimos tu consulta — La Brasa & Mesa",
+        subject: "Recibimos tu consulta — Para compartir y disfrutar",
         html: templateContactoCliente({ nombre, mensaje }),
       }),
       enviarCorreo({

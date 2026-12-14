@@ -15,7 +15,7 @@ transporter?.verify().catch((e) => console.error("Error SMTP:", e.message));
 export const enviarCorreo = async ({ to, subject, html }) => {
   if (!transporter) return { skipped: true };
   return transporter.sendMail({
-    from: '"La Brasa & Mesa" <no-reply@labrasaymesa.com>',
+    from: '"Para compartir y disfrutar" <no-reply@paracompartirydisfrutar.com>',
     to,
     subject,
     html,

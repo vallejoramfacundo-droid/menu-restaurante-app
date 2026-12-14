@@ -32,7 +32,7 @@ const Login = () => {
     await Swal.fire({
       icon: "success",
       title: `¡Bienvenido, ${nombre}!`,
-      text: "Ingresaste a La Brasa & Mesa",
+      text: "Ingresaste a Para compartir y disfrutar",
       timer: 1300,
       showConfirmButton: false,
       ...SWAL_BISTRO,

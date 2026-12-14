@@ -91,7 +91,7 @@ const Registro = () => {
             Crear cuenta
           </h1>
           <p className="mt-1 text-sm text-muted">
-            Registrate en La Brasa &amp; Mesa para confirmar y seguir tus pedidos
+            Registrate en Para compartir y disfrutar para confirmar y seguir tus pedidos
           </p>
         </div>
 

@@ -49,7 +49,7 @@ const Navbar = () => {
             <Flame className="h-5 w-5" aria-hidden="true" />
           </span>
           <span className="font-display text-lg font-bold tracking-tight sm:text-xl">
-            La Brasa <span className="text-gold">&amp;</span> Mesa
+            Para compartir <span className="text-gold">y</span> disfrutar
           </span>
         </Link>
 

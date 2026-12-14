@@ -7,7 +7,7 @@ import pedidosRouter from "./pedidos.routes.js";
 const router = Router();
 
 router.get("/health", (_req, res) =>
-  res.status(200).json({ ok: true, servicio: "La Brasa & Mesa..." })
+  res.status(200).json({ ok: true, servicio: "Para compartir y disfrutar" })
 );
 router.use("/usuarios", usuariosRouter);
 router.use("/categorias", categoriasRouter);

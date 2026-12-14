@@ -157,7 +157,7 @@ const PanelAdmin = () => {
           </h1>
           <p className="mt-1 text-sm text-muted">
             Bienvenido, <span className="font-semibold text-cream">{usuarioLogueado?.nombre}</span>.
-            Gestioná platos, disponibilidad y categorías de La Brasa &amp; Mesa.
+            Gestioná platos, disponibilidad y categorías de Para compartir y disfrutar.
           </p>
         </div>
 

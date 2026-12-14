@@ -1,6 +1,6 @@
-# La Brasa & Mesa — Menú Restaurante App
+# Para compartir y disfrutar — Menú Restaurante App
 
-Aplicación web full-stack (MERN) de **carta digital, gestión de pedidos y panel de administración** para el restaurante **La Brasa & Mesa**.
+Aplicación web full-stack (MERN) de **carta digital, gestión de pedidos y panel de administración** para el restaurante **Para compartir y disfrutar**.
 
 ## Enlaces en vivo (Producción)
 - **Frontend (Vercel):** https://menu-restaurante-app-drab.vercel.app
@@ -34,7 +34,7 @@ menu-restaurante-app/
   - **Carta pública (`/`):** búsqueda con debounce (`350 ms`), filtros por categoría y etiquetas dietarias, toggle *Solo disponibles*, ordenamiento, paginación y armado de pedido en tiempo real.
   - **Pedidos (`/pedidos`):** revisión de selección (`PedidoContext`), selector de mesa, notas para cocina, confirmación real en MongoDB Atlas e historial con cancelación de pedidos pendientes.
   - **Autenticación y cuenta (`/login`, `/registro`, `/verificar`, `/cuenta`):** registro con checklist visual de contraseña fuerte, verificación por código de 6 dígitos con reenvío y cooldown, sesión persistente por cookie `httpOnly` y edición de perfil.
-  - **Institucional (`/nosotros`, `/contacto`):** historia de La Brasa & Mesa y formulario de contacto conectado al backend.
+  - **Institucional (`/nosotros`, `/contacto`):** historia de Para compartir y disfrutar y formulario de contacto conectado al backend.
   - **Panel de Administración (`/administrador`, `/administrador/menus/crear`, `/administrador/menus/editar/:id`):** estadísticas en tiempo real, gestión completa de **Menús** (alta/edición con archivo a Cloudinary o URL, disponibilidad y baja), **Categorías** (alta, renombrado, estado y baja), **Pedidos** (filtros y cambio de estado) y restauración de la carta base.
 
 ---
@@ -50,7 +50,7 @@ menu-restaurante-app/
 | `/registro` | Público | Alta de nueva cuenta de cliente |
 | `/verificar` | Público | Verificación de cuenta con código de 6 dígitos y reenvío |
 | `/cuenta` | Autenticado | Perfil personal y cambio de nombre/contraseña |
-| `/nosotros` | Público | Historia y pilares gastronómicos de La Brasa & Mesa |
+| `/nosotros` | Público | Historia y pilares gastronómicos de Para compartir y disfrutar |
 | `/contacto` | Público | Formulario de consultas y datos de atención |
 | `/administrador` | Admin | Panel de administración (Estadísticas, Menús, Categorías y Pedidos) |
 | `/administrador/menus/crear` | Admin | Alta de nuevo plato con subida de imagen |
@@ -105,7 +105,7 @@ JWT_SECRET=<clave_secreta_larga>
 NODE_ENV=desarrollo
 CORS_ORIGINS=http://localhost:5173
 CLIENT_URL=http://localhost:5173
-RESTAURANT_EMAIL=contacto@labrasaymesa.com
+RESTAURANT_EMAIL=contacto@paracompartirydisfrutar.com
 ```
 Opcionales: `SEED_ADMIN_*`, `SEED_CLIENT_*`, `CLOUDINARY_*` y `SMTP_*`.  
 *(Si no configurás `SMTP_*` en desarrollo, el backend imprime el código de verificación de 6 dígitos en la consola local.)*
@@ -175,7 +175,7 @@ npm --prefix frontend run build
 4. Hacé clic en **Deploy**.
 
 ### Paso 3 — Conectar CORS y cookies cross-site entre Vercel y Render
-1. Copiá la URL final que generó Vercel (por ejemplo `https://la-brasa-mesa.vercel.app`).
+1. Copiá la URL final que generó Vercel (por ejemplo `https://menu-restaurante-app-drab.vercel.app`).
 2. Volvé a Render → **Environment**, actualizá `CORS_ORIGINS` y `CLIENT_URL` con esa URL exacta y guardá los cambios (Render redeploya automáticamente).
 3. El backend ya incluye `app.set("trust proxy", 1)` y cookies `httpOnly` con `secure: true` y `sameSite: "none"` cuando `NODE_ENV=production` (o `produccion`), por lo que el login y `/administrador` funcionan correctamente entre dominios distintos (`vercel.app` ↔ `onrender.com`).
 

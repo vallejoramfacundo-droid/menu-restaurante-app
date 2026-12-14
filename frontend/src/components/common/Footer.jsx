@@ -14,7 +14,7 @@ const Footer = () => {
               <Flame className="h-5 w-5" aria-hidden="true" />
             </span>
             <span className="font-display text-xl font-bold">
-              La Brasa <span className="text-gold">&amp;</span> Mesa
+              Para compartir <span className="text-gold">y</span> disfrutar
             </span>
           </Link>
           <p className="text-sm leading-relaxed text-muted">
@@ -91,14 +91,14 @@ const Footer = () => {
             </li>
             <li className="flex items-start gap-2">
               <Mail className="mt-0.5 h-4 w-4 shrink-0 text-gold" aria-hidden="true" />
-              <span>contacto@labrasaymesa.com</span>
+              <span>contacto@paracompartirydisfrutar.com</span>
             </li>
           </ul>
         </div>
       </div>
 
       <div className="border-t border-white/10 px-4 py-4 text-center text-xs text-muted">
-        © {new Date().getFullYear()} La Brasa &amp; Mesa · Todos los derechos reservados.
+        © {new Date().getFullYear()} Para compartir y disfrutar · Todos los derechos reservados.
       </div>
     </footer>
   );
