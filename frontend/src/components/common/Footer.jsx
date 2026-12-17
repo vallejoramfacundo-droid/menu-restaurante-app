@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { Clock, Mail, MapPin, Phone } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
-import IconoNoFumar from "./IconoNoFumar";
+import IconoBrujulaGastronomica from "./IconoBrujulaGastronomica";
 
 const Footer = () => {
   const { esAdmin, usuarioLogueado } = useAuth();
@@ -12,7 +12,7 @@ const Footer = () => {
         <div className="space-y-3">
           <Link to="/" className="inline-flex items-center gap-2.5 text-cream">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-crimson/55 bg-crimson/25 text-ember-hover">
-              <IconoNoFumar className="h-5 w-5" />
+              <IconoBrujulaGastronomica className="h-6 w-6" />
             </span>
             <span className="font-display text-xl font-bold">
               Para compartir <span className="text-gold">y</span> disfrutar

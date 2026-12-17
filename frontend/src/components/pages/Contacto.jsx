@@ -13,7 +13,7 @@ import { useAuth } from "../../context/AuthContext";
 import { enviarContactoAPI } from "../../helpers/usuariosApi";
 import { REGEX_EMAIL } from "../../helpers/validaciones";
 import { SWAL_BISTRO } from "../../helpers/formato";
-import IconoNoFumar from "../common/IconoNoFumar";
+import IconoBrujulaGastronomica from "../common/IconoBrujulaGastronomica";
 
 const Contacto = () => {
   const { usuarioLogueado } = useAuth();
@@ -81,7 +81,7 @@ const Contacto = () => {
     <div className="mx-auto max-w-6xl space-y-8 px-4 py-10 sm:py-14">
       <header>
         <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.2em] text-gold">
-          <IconoNoFumar className="h-4 w-4 shrink-0 text-ember-hover" />
+          <IconoBrujulaGastronomica className="h-5 w-5 shrink-0 text-ember-hover" />
           Escribinos
         </p>
         <h1 className="mt-1 font-display text-3xl font-bold text-cream sm:text-4xl">

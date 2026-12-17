@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { Award, ChefHat, Flame, Leaf, UtensilsCrossed } from "lucide-react";
-import IconoNoFumar from "../common/IconoNoFumar";
+import IconoBrujulaGastronomica from "../common/IconoBrujulaGastronomica";
 
 const PILARES = [
   {
@@ -34,7 +34,7 @@ const Nosotros = () => (
     <section className="bistro-card relative overflow-hidden p-8 sm:p-12">
       <div className="max-w-3xl space-y-4">
         <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.2em] text-gold">
-          <IconoNoFumar className="h-4 w-4 shrink-0 text-ember-hover" />
+          <IconoBrujulaGastronomica className="h-5 w-5 shrink-0 text-ember-hover" />
           Nuestra historia
         </p>
         <h1 className="font-display text-3xl font-bold text-cream sm:text-5xl">

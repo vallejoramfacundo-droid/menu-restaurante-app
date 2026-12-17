@@ -13,7 +13,7 @@ import { apiJson } from "../../helpers/apiClient";
 import { FALLBACK_PLATO, SWAL_BISTRO, formatoMoneda } from "../../helpers/formato";
 import { useAuth } from "../../context/AuthContext";
 import { usePedido } from "../../context/PedidoContext";
-import IconoNoFumar from "../common/IconoNoFumar";
+import IconoBrujulaGastronomica from "../common/IconoBrujulaGastronomica";
 import FiltrosCarta from "./home/FiltrosCarta";
 import PaginacionCarta from "./home/PaginacionCarta";
 
@@ -271,7 +271,7 @@ const Home = () => {
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.2em] text-gold">
-            <IconoNoFumar className="h-4 w-4 shrink-0 text-ember-hover" />
+            <IconoBrujulaGastronomica className="h-5 w-5 shrink-0 text-ember-hover" />
             Para compartir y disfrutar
           </p>
           <h1 className="mt-1 font-display text-3xl font-bold text-cream sm:text-4xl">
