@@ -418,8 +418,8 @@ const FormularioMenu = () => {
                     onClick={() => alternarEtiqueta(etiqueta)}
                     className={`rounded-full border px-3.5 py-1.5 text-xs font-medium transition cursor-pointer ${
                       activa
-                        ? "border-gold bg-gold/20 text-gold"
-                        : "border-white/15 bg-input text-muted hover:border-white/30 hover:text-cream"
+                        ? "border-ember-hover bg-crimson/35 text-red-200"
+                        : "border-white/15 bg-input text-muted hover:border-crimson/70 hover:text-cream"
                     }`}
                   >
                     {etiqueta}

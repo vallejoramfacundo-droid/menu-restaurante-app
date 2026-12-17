@@ -6,11 +6,11 @@ const Footer = () => {
   const { esAdmin, usuarioLogueado } = useAuth();
 
   return (
-    <footer className="mt-auto border-t border-white/10 bg-card/80">
+    <footer className="mt-auto border-t border-crimson/40 bg-card/90">
       <div className="mx-auto grid max-w-6xl grid-cols-1 gap-8 px-4 py-10 md:grid-cols-3">
         <div className="space-y-3">
           <Link to="/" className="inline-flex items-center gap-2.5 text-cream">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-ember/20 text-ember">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-crimson/55 bg-crimson/25 text-ember-hover">
               <Flame className="h-5 w-5" aria-hidden="true" />
             </span>
             <span className="font-display text-xl font-bold">

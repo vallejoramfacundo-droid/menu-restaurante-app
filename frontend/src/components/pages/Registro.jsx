@@ -84,7 +84,7 @@ const Registro = () => {
     <section className="mx-auto max-w-md px-4 py-8 sm:py-12">
       <div className="bistro-card p-6 sm:p-8 shadow-2xl">
         <div className="mb-6 text-center">
-          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-ember/20 text-ember">
+          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl border border-crimson/55 bg-crimson/25 text-ember-hover">
             <Flame className="h-6 w-6" aria-hidden="true" />
           </div>
           <h1 className="font-display text-2xl font-bold text-white sm:text-3xl">

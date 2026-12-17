@@ -8,8 +8,8 @@ export const formatoFecha = (iso) =>
   new Date(iso).toLocaleString("es-AR", { dateStyle: "short", timeStyle: "short" });
 
 export const SWAL_BISTRO = {
-  background: "#1f1a17",
-  color: "#faf6f0",
-  confirmButtonColor: "#d95d39",
-  cancelButtonColor: "#443a33",
+  background: "#121215",
+  color: "#f8fafc",
+  confirmButtonColor: "#dc2626",
+  cancelButtonColor: "#27272a",
 };

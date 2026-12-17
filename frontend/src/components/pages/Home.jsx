@@ -403,7 +403,7 @@ const Home = () => {
                 return (
                   <article
                     key={idMenu}
-                    className={`bistro-card flex flex-col overflow-hidden p-0 transition hover:border-gold/40 ${
+                    className={`bistro-card flex flex-col overflow-hidden p-0 transition hover:border-ember-hover/70 hover:shadow-crimson/20 ${
                       !disponible ? "opacity-75" : ""
                     }`}
                   >
@@ -418,11 +418,11 @@ const Home = () => {
                         }}
                         className="h-full w-full object-cover transition duration-300 hover:scale-105"
                       />
-                      <span className="absolute left-3 top-3 rounded-full bg-espresso/85 px-3 py-1 text-xs font-semibold text-gold backdrop-blur-xs">
+                      <span className="absolute left-3 top-3 rounded-full border border-crimson/70 bg-espresso/90 px-3 py-1 text-xs font-semibold text-red-200 backdrop-blur-xs">
                         {menu.categoria}
                       </span>
                       {!disponible && (
-                        <span className="absolute right-3 top-3 rounded-full bg-rose-950/90 px-3 py-1 text-xs font-semibold text-rose-200 border border-rose-500/40">
+                        <span className="absolute right-3 top-3 rounded-full border border-ember/60 bg-espresso/90 px-3 py-1 text-xs font-semibold text-red-300">
                           Sin stock
                         </span>
                       )}
@@ -443,7 +443,7 @@ const Home = () => {
                           {menu.etiquetas.map((et) => (
                             <span
                               key={et}
-                              className="rounded-full border border-gold/25 bg-gold/10 px-2.5 py-0.5 text-[11px] font-medium text-gold"
+                              className="rounded-full border border-crimson/65 bg-crimson/20 px-2.5 py-0.5 text-[11px] font-medium text-red-200"
                             >
                               {et}
                             </span>
@@ -463,7 +463,7 @@ const Home = () => {
                                 type="button"
                                 onClick={() => restarMenu(idMenu)}
                                 aria-label={`Quitar una unidad de ${menu.nombre}`}
-                                className="flex h-7 w-7 items-center justify-center rounded-md text-cream transition hover:bg-ember/20 hover:text-ember cursor-pointer"
+                                className="flex h-7 w-7 items-center justify-center rounded-md text-cream transition hover:bg-crimson/35 hover:text-red-200 cursor-pointer"
                               >
                                 <Minus className="h-4 w-4" aria-hidden="true" />
                               </button>
@@ -478,7 +478,7 @@ const Home = () => {
                                 onClick={() => manejarAgregar(menu)}
                                 disabled={!disponible}
                                 aria-label={`Sumar una unidad de ${menu.nombre}`}
-                                className="flex h-7 w-7 items-center justify-center rounded-md text-cream transition hover:bg-ember/20 hover:text-ember disabled:opacity-40 cursor-pointer"
+                                className="flex h-7 w-7 items-center justify-center rounded-md text-cream transition hover:bg-crimson/35 hover:text-red-200 disabled:opacity-40 cursor-pointer"
                               >
                                 <Plus className="h-4 w-4" aria-hidden="true" />
                               </button>

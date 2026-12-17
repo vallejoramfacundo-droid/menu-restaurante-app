@@ -146,7 +146,7 @@ const Verificar = () => {
     <section className="mx-auto max-w-md px-4 py-8 sm:py-12">
       <div className="bistro-card p-6 sm:p-8 shadow-2xl">
         <div className="mb-6 text-center">
-          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-gold/15 text-gold">
+          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl border border-crimson/55 bg-crimson/25 text-ember-hover">
             <MailCheck className="h-6 w-6" aria-hidden="true" />
           </div>
           <h1 className="font-display text-2xl font-bold text-white sm:text-3xl">
@@ -158,9 +158,9 @@ const Verificar = () => {
         </div>
 
         {recienRegistrado && (
-          <div className="mb-5 rounded-lg border border-gold/30 bg-gold/10 px-4 py-3 text-xs text-cream">
+          <div className="mb-5 rounded-lg border border-crimson/60 bg-crimson/20 px-4 py-3 text-xs text-cream">
             Revisá tu bandeja de entrada o spam. El código tiene una validez de{" "}
-            <strong className="text-gold">15 minutos</strong>.
+            <strong className="text-red-200">15 minutos</strong>.
           </div>
         )}
 

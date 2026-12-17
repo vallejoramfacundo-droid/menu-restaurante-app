@@ -70,7 +70,7 @@ const Nosotros = () => (
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
         {PILARES.map(({ icono: Icono, titulo, descripcion }) => (
           <article key={titulo} className="bistro-card flex flex-col gap-3 p-6">
-            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-ember/15 text-gold">
+            <span className="flex h-11 w-11 items-center justify-center rounded-xl border border-crimson/55 bg-crimson/25 text-ember-hover">
               <Icono className="h-5 w-5" aria-hidden="true" />
             </span>
             <h3 className="font-display text-xl font-bold text-cream">{titulo}</h3>

@@ -14,10 +14,10 @@ import { useAuth } from "../../context/AuthContext";
 import { usePedido } from "../../context/PedidoContext";
 
 const claseEnlace = ({ isActive }) =>
-  `inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition ${
+  `inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-medium transition ${
     isActive
-      ? "bg-ember/15 text-gold"
-      : "text-muted hover:bg-white/5 hover:text-cream"
+      ? "border-crimson/70 bg-crimson/25 text-cream"
+      : "border-transparent text-muted hover:bg-white/5 hover:text-cream"
   }`;
 
 const Navbar = () => {
@@ -35,7 +35,7 @@ const Navbar = () => {
   };
 
   return (
-    <header className="sticky top-0 z-40 border-b border-white/10 bg-espresso/95 backdrop-blur-md">
+    <header className="sticky top-0 z-40 border-b border-crimson/45 bg-espresso/95 backdrop-blur-md">
       <nav
         aria-label="Navegación principal"
         className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3"
@@ -45,7 +45,7 @@ const Navbar = () => {
           onClick={cerrarMenu}
           className="inline-flex items-center gap-2.5 text-cream transition hover:opacity-90"
         >
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-ember/20 text-ember">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-crimson/55 bg-crimson/25 text-ember-hover">
             <Flame className="h-5 w-5" aria-hidden="true" />
           </span>
           <span className="font-display text-lg font-bold tracking-tight sm:text-xl">
@@ -63,7 +63,7 @@ const Navbar = () => {
               <ShoppingBag className="h-4 w-4" aria-hidden="true" />
               <span>Mi pedido</span>
               {totalUnidades > 0 && (
-                <span className="ml-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-ember px-1.5 text-xs font-bold text-cream">
+                <span className="ml-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-ember px-1.5 text-xs font-bold text-white">
                   {totalUnidades}
                 </span>
               )}
@@ -90,20 +90,20 @@ const Navbar = () => {
             <>
               <Link
                 to={esAdmin ? "/administrador" : "/cuenta"}
-                className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-card px-3 py-1.5 text-xs text-cream transition hover:border-gold/50"
+                className="inline-flex items-center gap-2 rounded-lg border border-crimson/40 bg-card px-3 py-1.5 text-xs text-cream transition hover:border-ember-hover/70"
               >
                 <User className="h-3.5 w-3.5 text-gold" aria-hidden="true" />
                 <span className="max-w-36 truncate font-medium">
                   {usuarioLogueado.nombre}
                 </span>
-                <span className="rounded-full bg-gold/15 px-2 py-0.5 text-[10px] font-semibold uppercase text-gold">
+                <span className="rounded-full border border-crimson/60 bg-crimson/25 px-2 py-0.5 text-[10px] font-semibold uppercase text-red-200">
                   {esAdmin ? "Admin" : "Cliente"}
                 </span>
               </Link>
               <button
                 type="button"
                 onClick={manejarLogout}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 px-3 py-2 text-xs font-semibold text-muted transition hover:border-ember hover:text-cream cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-crimson/40 px-3 py-2 text-xs font-semibold text-muted transition hover:border-ember-hover hover:bg-crimson/20 hover:text-cream cursor-pointer"
               >
                 <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
                 Salir
@@ -122,7 +122,7 @@ const Navbar = () => {
           onClick={() => setMenuAbierto((prev) => !prev)}
           aria-expanded={menuAbierto}
           aria-label={menuAbierto ? "Cerrar menú" : "Abrir menú"}
-          className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-white/15 text-cream transition hover:border-gold md:hidden cursor-pointer"
+          className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-crimson/45 text-cream transition hover:border-ember-hover md:hidden cursor-pointer"
         >
           {menuAbierto ? (
             <X className="h-5 w-5" aria-hidden="true" />
@@ -133,7 +133,7 @@ const Navbar = () => {
       </nav>
 
       {menuAbierto && (
-        <div className="border-t border-white/10 bg-card px-4 py-4 md:hidden">
+        <div className="border-t border-crimson/40 bg-card px-4 py-4 md:hidden">
           <div className="flex flex-col gap-1.5">
             <NavLink to="/" end onClick={cerrarMenu} className={claseEnlace}>
               Carta
@@ -144,7 +144,7 @@ const Navbar = () => {
                 <ShoppingBag className="h-4 w-4" aria-hidden="true" />
                 <span>Mi pedido</span>
                 {totalUnidades > 0 && (
-                  <span className="ml-1 rounded-full bg-ember px-2 py-0.5 text-xs font-bold text-cream">
+                  <span className="ml-1 rounded-full bg-ember px-2 py-0.5 text-xs font-bold text-white">
                     {totalUnidades}
                   </span>
                 )}
@@ -175,14 +175,14 @@ const Navbar = () => {
                   <div className="flex items-center gap-2 text-xs text-cream">
                     <User className="h-4 w-4 text-gold" aria-hidden="true" />
                     <span className="font-medium">{usuarioLogueado.nombre}</span>
-                    <span className="rounded-full bg-gold/15 px-2 py-0.5 text-[10px] font-semibold uppercase text-gold">
+                    <span className="rounded-full border border-crimson/60 bg-crimson/25 px-2 py-0.5 text-[10px] font-semibold uppercase text-red-200">
                       {esAdmin ? "Admin" : "Cliente"}
                     </span>
                   </div>
                   <button
                     type="button"
                     onClick={manejarLogout}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 px-3 py-1.5 text-xs font-semibold text-muted hover:border-ember hover:text-cream cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-crimson/40 px-3 py-1.5 text-xs font-semibold text-muted hover:border-ember-hover hover:bg-crimson/20 hover:text-cream cursor-pointer"
                   >
                     <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
                     Salir

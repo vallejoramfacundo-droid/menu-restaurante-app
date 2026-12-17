@@ -223,7 +223,7 @@ const TabMenusAdmin = ({ menus = [], categorias = [], onRecargar }) => {
                               {menu.etiquetas.map((et) => (
                                 <span
                                   key={et}
-                                  className="rounded-full bg-gold/10 px-2 py-0.5 text-[10px] font-medium text-gold"
+                                  className="rounded-full border border-crimson/60 bg-crimson/20 px-2 py-0.5 text-[10px] font-medium text-red-200"
                                 >
                                   {et}
                                 </span>
@@ -265,7 +265,7 @@ const TabMenusAdmin = ({ menus = [], categorias = [], onRecargar }) => {
                       <div className="flex items-center justify-end gap-2">
                         <Link
                           to={`/administrador/menus/editar/${menu._id}`}
-                          className="inline-flex items-center gap-1 rounded-lg border border-gold/40 px-2.5 py-1.5 text-xs font-semibold text-gold transition hover:bg-gold hover:text-espresso"
+                          className="inline-flex items-center gap-1 rounded-lg border border-crimson/65 bg-crimson/15 px-2.5 py-1.5 text-xs font-semibold text-red-200 transition hover:border-ember-hover hover:bg-ember hover:text-white"
                         >
                           <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                           Editar

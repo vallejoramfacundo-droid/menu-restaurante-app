@@ -239,8 +239,8 @@ const PanelAdmin = () => {
           onClick={() => setTabActiva("menus")}
           className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition cursor-pointer ${
             tabActiva === "menus"
-              ? "bg-ember text-cream"
-              : "border border-white/10 bg-card text-muted hover:text-cream"
+              ? "bg-ember text-white shadow-sm shadow-crimson/40 hover:bg-ember-hover"
+              : "border border-white/10 bg-card text-muted hover:border-crimson/60 hover:text-cream"
           }`}
         >
           <UtensilsCrossed className="h-4 w-4" aria-hidden="true" />
@@ -253,8 +253,8 @@ const PanelAdmin = () => {
           onClick={() => setTabActiva("categorias")}
           className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition cursor-pointer ${
             tabActiva === "categorias"
-              ? "bg-ember text-cream"
-              : "border border-white/10 bg-card text-muted hover:text-cream"
+              ? "bg-ember text-white shadow-sm shadow-crimson/40 hover:bg-ember-hover"
+              : "border border-white/10 bg-card text-muted hover:border-crimson/60 hover:text-cream"
           }`}
         >
           <Tag className="h-4 w-4" aria-hidden="true" />
@@ -267,8 +267,8 @@ const PanelAdmin = () => {
           onClick={() => setTabActiva("pedidos")}
           className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition cursor-pointer ${
             tabActiva === "pedidos"
-              ? "bg-ember text-cream"
-              : "border border-white/10 bg-card text-muted hover:text-cream"
+              ? "bg-ember text-white shadow-sm shadow-crimson/40 hover:bg-ember-hover"
+              : "border border-white/10 bg-card text-muted hover:border-crimson/60 hover:text-cream"
           }`}
         >
           <ReceiptText className="h-4 w-4" aria-hidden="true" />

@@ -2,7 +2,7 @@ import { Minus, Plus, Trash2 } from "lucide-react";
 import { FALLBACK_PLATO, formatoMoneda } from "../../../helpers/formato";
 
 const botonCantidad =
-  "flex h-11 w-11 items-center justify-center rounded-full border border-white/15 text-cream transition hover:border-ember hover:text-ember focus-visible:outline-2 focus-visible:outline-gold";
+  "flex h-11 w-11 items-center justify-center rounded-full border border-crimson/50 text-cream transition hover:border-ember-hover hover:bg-crimson/25 hover:text-red-200 focus-visible:outline-2 focus-visible:outline-ember-hover cursor-pointer";
 
 const ItemSeleccionPedido = ({ item, onSumar, onRestar, onQuitar }) => (
   <li className="bistro-card flex flex-col gap-4 p-4 sm:flex-row sm:items-center">
@@ -37,7 +37,7 @@ const ItemSeleccionPedido = ({ item, onSumar, onRestar, onQuitar }) => (
         type="button"
         onClick={() => onQuitar(item._id)}
         aria-label={`Quitar ${item.nombre} del pedido`}
-        className="flex h-11 w-11 items-center justify-center rounded-full text-muted transition hover:bg-ember/15 hover:text-ember focus-visible:outline-2 focus-visible:outline-gold"
+        className="flex h-11 w-11 items-center justify-center rounded-full text-muted transition hover:bg-crimson/25 hover:text-red-300 focus-visible:outline-2 focus-visible:outline-ember-hover cursor-pointer"
       >
         <Trash2 size={18} />
       </button>

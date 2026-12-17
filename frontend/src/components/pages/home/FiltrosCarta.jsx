@@ -87,7 +87,7 @@ const FiltrosCarta = ({
         </div>
 
         <div className="flex items-center justify-between gap-2 md:col-span-3 md:justify-end">
-          <label className="inline-flex items-center gap-2.5 rounded-lg border border-white/15 bg-input px-3.5 py-2.5 text-sm text-cream cursor-pointer select-none">
+          <label className="inline-flex items-center gap-2.5 rounded-lg border border-white/15 bg-input px-3.5 py-2.5 text-sm text-cream transition hover:border-crimson/70 cursor-pointer select-none">
             <input
               type="checkbox"
               checked={soloDisponibles}
@@ -102,7 +102,7 @@ const FiltrosCarta = ({
               type="button"
               onClick={onLimpiarFiltros}
               title="Limpiar todos los filtros"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 px-3 py-2.5 text-xs font-semibold text-gold transition hover:border-gold hover:bg-gold/10 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-crimson/65 bg-crimson/15 px-3 py-2.5 text-xs font-semibold text-red-200 transition hover:border-ember-hover hover:bg-ember hover:text-white cursor-pointer"
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
               Limpiar
@@ -126,8 +126,8 @@ const FiltrosCarta = ({
                 onClick={() => onCategoriaChange(cat)}
                 className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
                   activa
-                    ? "border-ember bg-ember text-cream"
-                    : "border-white/15 bg-input text-muted hover:border-gold/50 hover:text-cream"
+                    ? "border-ember bg-ember text-white shadow-sm shadow-crimson/40 hover:bg-ember-hover"
+                    : "border-white/15 bg-input text-muted hover:border-crimson hover:text-cream"
                 }`}
               >
                 {cat}
@@ -150,8 +150,8 @@ const FiltrosCarta = ({
                 onClick={() => onEtiquetaChange(et)}
                 className={`rounded-full border px-3 py-1 text-xs font-medium transition cursor-pointer ${
                   activa
-                    ? "border-gold bg-gold/20 text-gold"
-                    : "border-white/10 bg-espresso/70 text-muted hover:border-white/25 hover:text-cream"
+                    ? "border-ember-hover bg-crimson/35 text-red-200"
+                    : "border-white/10 bg-espresso/80 text-muted hover:border-crimson/70 hover:text-cream"
                 }`}
               >
                 {et}

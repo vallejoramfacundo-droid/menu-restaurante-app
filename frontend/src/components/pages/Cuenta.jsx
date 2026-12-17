@@ -123,7 +123,7 @@ const Cuenta = () => {
         <aside className="space-y-4 md:col-span-5">
           <div className="bistro-card space-y-4 p-6">
             <div className="flex items-center gap-3">
-              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-ember/20 text-ember">
+              <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-crimson/55 bg-crimson/25 text-ember-hover">
                 {esAdmin ? (
                   <ShieldCheck className="h-6 w-6" aria-hidden="true" />
                 ) : (
@@ -134,7 +134,7 @@ const Cuenta = () => {
                 <h2 className="font-display text-lg font-bold text-cream truncate">
                   {usuarioLogueado?.nombre}
                 </h2>
-                <span className="inline-block rounded-full bg-gold/15 px-2.5 py-0.5 text-[11px] font-semibold uppercase text-gold">
+                <span className="inline-block rounded-full border border-crimson/60 bg-crimson/25 px-2.5 py-0.5 text-[11px] font-semibold uppercase text-red-200">
                   {esAdmin ? "Administrador" : "Cliente"}
                 </span>
               </div>

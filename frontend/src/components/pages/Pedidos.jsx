@@ -386,8 +386,8 @@ const Pedidos = () => {
               </div>
 
               {!usuarioLogueado && (
-                <p className="flex items-start gap-2 rounded-lg border border-gold/30 bg-gold/10 p-3 text-xs text-cream">
-                  <Info className="mt-0.5 h-4 w-4 shrink-0 text-gold" aria-hidden="true" />
+                <p className="flex items-start gap-2 rounded-lg border border-crimson/60 bg-crimson/20 p-3 text-xs text-cream">
+                  <Info className="mt-0.5 h-4 w-4 shrink-0 text-red-300" aria-hidden="true" />
                   <span>
                     Necesitás iniciar sesión como cliente para enviar tu pedido a cocina.
                   </span>

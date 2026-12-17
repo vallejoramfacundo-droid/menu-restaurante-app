@@ -7,7 +7,7 @@ const AccesoDemo = ({ deshabilitado, onIngresar }) => (
     </h2>
     <div className="mt-3 grid gap-3 sm:grid-cols-2">
       <button type="button" disabled={deshabilitado} onClick={() => onIngresar("admin")} className="btn-outline-warm w-full">
-        <ShieldCheck className="h-4 w-4 text-gold" aria-hidden="true" /> Ingresar como Admin demo
+        <ShieldCheck className="h-4 w-4" aria-hidden="true" /> Ingresar como Admin demo
       </button>
       <button type="button" disabled={deshabilitado} onClick={() => onIngresar("cliente")} className="btn-ember w-full">
         <UserRound className="h-4 w-4" aria-hidden="true" /> Ingresar como Cliente demo

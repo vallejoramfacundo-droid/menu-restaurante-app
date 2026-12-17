@@ -7,6 +7,7 @@
   --color-input: var(--bg-input);
   --color-ember: var(--accent-ember);
   --color-ember-hover: var(--accent-ember-hover);
+  --color-crimson: var(--accent-crimson);
   --color-gold: var(--accent-gold);
   --color-cream: var(--text-cream);
   --color-muted: var(--text-muted);
@@ -15,14 +16,15 @@
 }
 
 :root {
-  --bg-espresso: #14110f;
-  --bg-card: #1f1a17;
-  --bg-input: #27211d;
-  --accent-ember: #d95d39;
-  --accent-ember-hover: #c04d2c;
-  --accent-gold: #e8a838;
-  --text-cream: #faf6f0;
-  --text-muted: #b5a99c;
+  --bg-espresso: #09090b;
+  --bg-card: #121215;
+  --bg-input: #1a1a1f;
+  --accent-ember: #dc2626;
+  --accent-ember-hover: #ef4444;
+  --accent-crimson: #991b1b;
+  --accent-gold: #ef4444;
+  --text-cream: #f8fafc;
+  --text-muted: #a1a1aa;
 }
 
 body {
@@ -34,17 +36,17 @@ body {
 }
 
 .bistro-card {
-  @apply rounded-2xl border border-white/10 bg-card p-6 shadow-lg shadow-black/40;
+  @apply rounded-2xl border border-crimson/35 bg-card p-6 shadow-lg shadow-black/60;
 }
 
 .bistro-input {
-  @apply w-full rounded-lg border border-white/15 bg-input px-4 py-2.5 text-cream placeholder:text-muted focus:border-gold focus:ring-2 focus:ring-gold/40 focus:outline-none;
+  @apply w-full rounded-lg border border-white/15 bg-input px-4 py-2.5 text-cream placeholder:text-muted focus:border-ember-hover focus:ring-2 focus:ring-ember/35 focus:outline-none;
 }
 
 .btn-ember {
-  @apply inline-flex items-center justify-center gap-2 rounded-lg bg-ember px-5 py-2.5 font-semibold text-cream transition hover:bg-ember-hover focus-visible:ring-2 focus-visible:ring-gold focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60;
+  @apply inline-flex items-center justify-center gap-2 rounded-lg bg-ember px-5 py-2.5 font-semibold text-white shadow-sm shadow-crimson/40 transition hover:bg-ember-hover focus-visible:ring-2 focus-visible:ring-ember-hover focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60;
 }
 
 .btn-outline-warm {
-  @apply inline-flex items-center justify-center gap-2 rounded-lg border border-gold px-5 py-2.5 font-semibold text-gold transition hover:bg-gold hover:text-espresso focus-visible:ring-2 focus-visible:ring-gold focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60;
+  @apply inline-flex items-center justify-center gap-2 rounded-lg border border-crimson bg-crimson/15 px-5 py-2.5 font-semibold text-red-200 transition hover:border-ember-hover hover:bg-ember hover:text-white focus-visible:ring-2 focus-visible:ring-ember-hover focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60;
 }

@@ -81,8 +81,8 @@ const TabPedidosAdmin = ({ pedidos = [], onRecargar }) => {
                 onClick={() => setEstadoFiltro(op.valor)}
                 className={`rounded-full border px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
                   activo
-                    ? "border-ember bg-ember text-cream"
-                    : "border-white/15 bg-input text-muted hover:border-gold/50 hover:text-cream"
+                    ? "border-ember bg-ember text-white shadow-sm shadow-crimson/40 hover:bg-ember-hover"
+                    : "border-white/15 bg-input text-muted hover:border-crimson hover:text-cream"
                 }`}
               >
                 {op.etiqueta}

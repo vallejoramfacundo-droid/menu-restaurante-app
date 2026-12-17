@@ -318,7 +318,7 @@ const TabCategoriasAdmin = ({ categorias = [], menus = [], onRecargar }) => {
                             type="button"
                             disabled={ocupado}
                             onClick={() => iniciarEdicion(categoria)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-gold/40 px-2.5 py-1.5 text-xs font-semibold text-gold transition hover:bg-gold hover:text-espresso cursor-pointer"
+                            className="inline-flex items-center gap-1 rounded-lg border border-crimson/65 bg-crimson/15 px-2.5 py-1.5 text-xs font-semibold text-red-200 transition hover:border-ember-hover hover:bg-ember hover:text-white cursor-pointer"
                           >
                             <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                             Renombrar
