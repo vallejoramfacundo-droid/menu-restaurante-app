@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import {
-  Flame,
   LogIn,
   LogOut,
   Menu,
@@ -12,6 +11,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { usePedido } from "../../context/PedidoContext";
+import IconoNoFumar from "./IconoNoFumar";
 
 const claseEnlace = ({ isActive }) =>
   `inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-sm font-medium transition ${
@@ -46,7 +46,7 @@ const Navbar = () => {
           className="inline-flex items-center gap-2.5 text-cream transition hover:opacity-90"
         >
           <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-crimson/55 bg-crimson/25 text-ember-hover">
-            <Flame className="h-5 w-5" aria-hidden="true" />
+            <IconoNoFumar className="h-5 w-5" />
           </span>
           <span className="font-display text-lg font-bold tracking-tight sm:text-xl">
             Para compartir <span className="text-gold">y</span> disfrutar

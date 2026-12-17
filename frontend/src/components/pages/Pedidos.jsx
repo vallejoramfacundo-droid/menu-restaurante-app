@@ -4,7 +4,6 @@ import Swal from "sweetalert2";
 import {
   CheckCircle2,
   Clock,
-  Flame,
   Info,
   Loader2,
   LogIn,
@@ -17,6 +16,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { usePedido } from "../../context/PedidoContext";
+import IconoNoFumar from "../common/IconoNoFumar";
 import {
   cancelarMiPedidoAPI,
   crearPedidoAPI,
@@ -253,7 +253,7 @@ const Pedidos = () => {
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.2em] text-gold">
-            <Flame className="h-4 w-4 text-ember" aria-hidden="true" />
+            <IconoNoFumar className="h-4 w-4 shrink-0 text-ember-hover" />
             Para compartir y disfrutar
           </p>
           <h1 className="mt-1 font-display text-3xl font-bold text-cream sm:text-4xl">

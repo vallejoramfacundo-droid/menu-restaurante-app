@@ -2,10 +2,11 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
-import { Eye, EyeOff, Flame, Loader2, LogIn } from "lucide-react";
+import { Eye, EyeOff, Loader2, LogIn } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { REGEX_EMAIL } from "../../helpers/validaciones";
 import { SWAL_BISTRO } from "../../helpers/formato";
+import IconoNoFumar from "../common/IconoNoFumar";
 import AccesoDemo from "./auth/AccesoDemo";
 
 const Login = () => {
@@ -76,7 +77,7 @@ const Login = () => {
       <div className="bistro-card p-6 sm:p-8 shadow-2xl">
         <div className="text-center mb-6">
           <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl border border-crimson/55 bg-crimson/25 text-ember-hover">
-            <Flame className="h-6 w-6" />
+            <IconoNoFumar className="h-6 w-6" />
           </div>
           <h1 className="font-display text-2xl sm:text-3xl font-bold text-white">Iniciar sesión</h1>
           <p className="text-sm text-muted mt-1">Accedé para realizar tus pedidos o administrar la carta</p>

@@ -2,11 +2,12 @@ import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { Link, useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
-import { Eye, EyeOff, Flame, Loader2, UserPlus } from "lucide-react";
+import { Eye, EyeOff, Loader2, UserPlus } from "lucide-react";
 import { registrarUsuarioAPI } from "../../helpers/usuariosApi";
 import { REGEX_EMAIL, REGEX_PASSWORD } from "../../helpers/validaciones";
 import { SWAL_BISTRO } from "../../helpers/formato";
 import ChecklistPassword from "../common/ChecklistPassword";
+import IconoNoFumar from "../common/IconoNoFumar";
 
 const Registro = () => {
   const navigate = useNavigate();
@@ -85,7 +86,7 @@ const Registro = () => {
       <div className="bistro-card p-6 sm:p-8 shadow-2xl">
         <div className="mb-6 text-center">
           <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl border border-crimson/55 bg-crimson/25 text-ember-hover">
-            <Flame className="h-6 w-6" aria-hidden="true" />
+            <IconoNoFumar className="h-6 w-6" />
           </div>
           <h1 className="font-display text-2xl font-bold text-white sm:text-3xl">
             Crear cuenta

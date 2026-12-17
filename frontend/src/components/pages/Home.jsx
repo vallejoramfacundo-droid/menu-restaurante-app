@@ -3,7 +3,6 @@ import { Link } from "react-router-dom";
 import Swal from "sweetalert2";
 import {
   AlertTriangle,
-  Flame,
   Minus,
   Plus,
   RefreshCw,
@@ -14,6 +13,7 @@ import { apiJson } from "../../helpers/apiClient";
 import { FALLBACK_PLATO, SWAL_BISTRO, formatoMoneda } from "../../helpers/formato";
 import { useAuth } from "../../context/AuthContext";
 import { usePedido } from "../../context/PedidoContext";
+import IconoNoFumar from "../common/IconoNoFumar";
 import FiltrosCarta from "./home/FiltrosCarta";
 import PaginacionCarta from "./home/PaginacionCarta";
 
@@ -271,7 +271,7 @@ const Home = () => {
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.2em] text-gold">
-            <Flame className="h-4 w-4 text-ember" aria-hidden="true" />
+            <IconoNoFumar className="h-4 w-4 shrink-0 text-ember-hover" />
             Para compartir y disfrutar
           </p>
           <h1 className="mt-1 font-display text-3xl font-bold text-cream sm:text-4xl">
