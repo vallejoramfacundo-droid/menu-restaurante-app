@@ -2,14 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import Swal from "sweetalert2";
 import {
-  AlertTriangle,
-  RefreshCw,
   RotateCcw,
   ShoppingBag,
   Sparkles,
   UtensilsCrossed,
 } from "lucide-react";
 import { apiJson } from "../../helpers/apiClient";
+import { CARTA_FALLBACK } from "../../helpers/cartaFallback";
 import { SWAL_BISTRO, formatoMoneda } from "../../helpers/formato";
 import { useAuth } from "../../context/AuthContext";
 import { usePedido } from "../../context/PedidoContext";
@@ -20,6 +19,10 @@ import TarjetaPlato from "./home/TarjetaPlato";
 
 const LIMITE_POR_PAGINA = 6;
 const DEBOUNCE_MS = 350;
+const TIMEOUT_API_MS = 4500;
+const REINTENTO_FONDO_MS = 8000;
+const TIMEOUT_REINTENTO_MS = 25000;
+const MAX_REINTENTOS_FONDO = 6;
 const CATEGORIAS_INICIALES = [
   "Entradas",
   "Parrilla",
@@ -81,6 +84,44 @@ const aplicarFiltrosLocales = (
   return ordenados;
 };
 
+const paginarLocalmente = (lista, filtros, paginaActual) => {
+  const filtrados = aplicarFiltrosLocales(lista, filtros);
+  const total = filtrados.length;
+  const paginas = Math.max(1, Math.ceil(total / LIMITE_POR_PAGINA));
+  const paginaSegura = Math.min(paginaActual, paginas);
+  const inicio = (paginaSegura - 1) * LIMITE_POR_PAGINA;
+  return {
+    items: filtrados.slice(inicio, inicio + LIMITE_POR_PAGINA),
+    total,
+    paginas,
+  };
+};
+
+const construirParamsMenus = ({ pagina, orden, termino, categoria, etiqueta, soloDisponibles }) => {
+  const params = new URLSearchParams();
+  params.set("pagina", String(pagina));
+  params.set("limite", String(LIMITE_POR_PAGINA));
+  params.set("orden", orden);
+  if (termino) params.set("termino", termino);
+  if (categoria !== "Todas") params.set("categoria", categoria);
+  if (etiqueta !== "Todas") params.set("etiqueta", etiqueta);
+  if (soloDisponibles) params.set("soloDisponibles", "true");
+  return params;
+};
+
+const extraerRespuestaMenus = (data, filtros, paginaActual) => {
+  if (Array.isArray(data)) {
+    return paginarLocalmente(data, filtros, paginaActual);
+  }
+  const items = data.menus || data.items || data.docs || [];
+  const total = Number(data.total ?? data.totalDocs ?? items.length);
+  const paginas = Math.max(
+    1,
+    Number(data.totalPaginas ?? data.totalPages ?? Math.ceil(total / LIMITE_POR_PAGINA)),
+  );
+  return { items, total, paginas };
+};
+
 const Home = () => {
   const { esAdmin } = useAuth();
   const { seleccion, mesa, totalUnidades, costoTotal, agregarMenu, restarMenu } = usePedido();
@@ -95,16 +136,14 @@ const Home = () => {
   const [pagina, setPagina] = useState(1);
 
   const [menus, setMenus] = useState([]);
-  const [sugerencias, setSugerencias] = useState([]);
-  const [cargandoSugerencias, setCargandoSugerencias] = useState(false);
+  const [sugerencias, setSugerencias] = useState(CARTA_FALLBACK);
   const [totalRegistros, setTotalRegistros] = useState(0);
   const [totalPaginas, setTotalPaginas] = useState(1);
   const [cargando, setCargando] = useState(true);
-  const [error, setError] = useState("");
-  const [recargaId, setRecargaId] = useState(0);
+  const [usandoFallback, setUsandoFallback] = useState(false);
 
   const seccionCartaRef = useRef(null);
-  const sugerenciasCargadasRef = useRef(false);
+  const sugerenciasLiveCargadasRef = useRef(false);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -141,63 +180,60 @@ const Home = () => {
 
   useEffect(() => {
     let activo = true;
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), TIMEOUT_API_MS);
+
+    const filtrosActuales = {
+      termino: terminoDebounced,
+      categoria,
+      etiqueta,
+      soloDisponibles,
+      orden,
+    };
+    const hayFiltrosBusqueda =
+      Boolean(terminoDebounced) ||
+      categoria !== "Todas" ||
+      etiqueta !== "Todas" ||
+      soloDisponibles;
+
+    const aplicarFallbackLocal = () => {
+      const { items, total, paginas } = paginarLocalmente(
+        CARTA_FALLBACK,
+        filtrosActuales,
+        pagina,
+      );
+      setMenus(items);
+      setTotalRegistros(total);
+      setTotalPaginas(paginas);
+      setUsandoFallback(true);
+    };
 
     const cargarMenus = async () => {
       setCargando(true);
-      setError("");
-
-      const params = new URLSearchParams();
-      params.set("pagina", String(pagina));
-      params.set("limite", String(LIMITE_POR_PAGINA));
-      params.set("orden", orden);
-      if (terminoDebounced) params.set("termino", terminoDebounced);
-      if (categoria !== "Todas") params.set("categoria", categoria);
-      if (etiqueta !== "Todas") params.set("etiqueta", etiqueta);
-      if (soloDisponibles) params.set("soloDisponibles", "true");
+      const params = construirParamsMenus({ pagina, ...filtrosActuales });
 
       try {
-        const res = await apiJson(`/menus?${params.toString()}`);
-        if (!res.ok) {
-          const body = await res.json().catch(() => ({}));
-          throw new Error(body.mensaje || "No se pudo cargar la carta del restaurante.");
-        }
+        const res = await apiJson(`/menus?${params.toString()}`, {
+          signal: controller.signal,
+        });
+        if (!res.ok) throw new Error("Respuesta no satisfactoria");
         const data = await res.json();
         if (!activo) return;
 
-        if (Array.isArray(data)) {
-          const filtrados = aplicarFiltrosLocales(data, {
-            termino: terminoDebounced,
-            categoria,
-            etiqueta,
-            soloDisponibles,
-            orden,
-          });
-          const total = filtrados.length;
-          const paginas = Math.max(1, Math.ceil(total / LIMITE_POR_PAGINA));
-          const paginaSegura = Math.min(pagina, paginas);
-          const inicio = (paginaSegura - 1) * LIMITE_POR_PAGINA;
-          setMenus(filtrados.slice(inicio, inicio + LIMITE_POR_PAGINA));
-          setTotalRegistros(total);
-          setTotalPaginas(paginas);
-        } else {
-          const items = data.menus || data.items || data.docs || [];
-          const total = Number(data.total ?? data.totalDocs ?? items.length);
-          const paginas = Math.max(
-            1,
-            Number(data.totalPaginas ?? data.totalPages ?? Math.ceil(total / LIMITE_POR_PAGINA)),
-          );
-          setMenus(items);
-          setTotalRegistros(total);
-          setTotalPaginas(paginas);
+        const { items, total, paginas } = extraerRespuestaMenus(data, filtrosActuales, pagina);
+        if (items.length === 0 && !hayFiltrosBusqueda) {
+          aplicarFallbackLocal();
+          return;
         }
-      } catch (err) {
-        if (activo) {
-          setMenus([]);
-          setTotalRegistros(0);
-          setTotalPaginas(1);
-          setError(err.message || "Error de conexión al consultar la carta.");
-        }
+
+        setMenus(items);
+        setTotalRegistros(total);
+        setTotalPaginas(paginas);
+        setUsandoFallback(false);
+      } catch {
+        if (activo) aplicarFallbackLocal();
       } finally {
+        clearTimeout(timeoutId);
         if (activo) setCargando(false);
       }
     };
@@ -205,15 +241,77 @@ const Home = () => {
     cargarMenus();
     return () => {
       activo = false;
+      clearTimeout(timeoutId);
+      controller.abort();
     };
-  }, [pagina, orden, terminoDebounced, categoria, etiqueta, soloDisponibles, recargaId]);
+  }, [pagina, orden, terminoDebounced, categoria, etiqueta, soloDisponibles]);
 
   useEffect(() => {
-    if (cargando || error || menus.length > 0 || sugerenciasCargadasRef.current) return;
+    if (!usandoFallback) return;
+    let activo = true;
+    let intentos = 0;
+    let timerId = null;
+    let controller = null;
+
+    const filtrosActuales = {
+      termino: terminoDebounced,
+      categoria,
+      etiqueta,
+      soloDisponibles,
+      orden,
+    };
+    const hayFiltrosBusqueda =
+      Boolean(terminoDebounced) ||
+      categoria !== "Todas" ||
+      etiqueta !== "Todas" ||
+      soloDisponibles;
+
+    const reintentarEnSegundoPlano = async () => {
+      if (!activo || intentos >= MAX_REINTENTOS_FONDO) return;
+      intentos += 1;
+      controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), TIMEOUT_REINTENTO_MS);
+
+      try {
+        const params = construirParamsMenus({ pagina, ...filtrosActuales });
+        const res = await apiJson(`/menus?${params.toString()}`, {
+          signal: controller.signal,
+        });
+        if (!res.ok) throw new Error("Servidor aún iniciando");
+        const data = await res.json();
+        if (!activo) return;
+
+        const { items, total, paginas } = extraerRespuestaMenus(data, filtrosActuales, pagina);
+        if (items.length === 0 && !hayFiltrosBusqueda) {
+          throw new Error("Carta vacía temporalmente");
+        }
+
+        setMenus(items);
+        setTotalRegistros(total);
+        setTotalPaginas(paginas);
+        setUsandoFallback(false);
+      } catch {
+        if (activo && intentos < MAX_REINTENTOS_FONDO) {
+          timerId = setTimeout(reintentarEnSegundoPlano, REINTENTO_FONDO_MS);
+        }
+      } finally {
+        clearTimeout(timeoutId);
+      }
+    };
+
+    timerId = setTimeout(reintentarEnSegundoPlano, REINTENTO_FONDO_MS);
+    return () => {
+      activo = false;
+      clearTimeout(timerId);
+      controller?.abort();
+    };
+  }, [usandoFallback, pagina, orden, terminoDebounced, categoria, etiqueta, soloDisponibles]);
+
+  useEffect(() => {
+    if (cargando || menus.length > 0 || sugerenciasLiveCargadasRef.current) return;
     let activo = true;
 
     const cargarSugerencias = async () => {
-      setCargandoSugerencias(true);
       try {
         const res = await apiJson("/menus?soloDisponibles=true&orden=destacados&limite=18");
         if (!res.ok) return;
@@ -222,12 +320,12 @@ const Home = () => {
         const lista = Array.isArray(data)
           ? data.filter((m) => m.estado === "disponible")
           : data.menus || data.items || data.docs || [];
-        sugerenciasCargadasRef.current = true;
-        setSugerencias(lista);
+        if (lista.length > 0) {
+          sugerenciasLiveCargadasRef.current = true;
+          setSugerencias(lista);
+        }
       } catch {
-        // Si falla la carga de sugerencias, se mantiene el aviso con Limpiar filtros
-      } finally {
-        if (activo) setCargandoSugerencias(false);
+        // Conserva silenciosamente las sugerencias locales de CARTA_FALLBACK
       }
     };
 
@@ -235,7 +333,7 @@ const Home = () => {
     return () => {
       activo = false;
     };
-  }, [cargando, error, menus.length]);
+  }, [cargando, menus.length]);
 
   const sugerenciasVisibles = useMemo(() => {
     if (sugerencias.length === 0) return [];
@@ -366,9 +464,11 @@ const Home = () => {
           <p>
             {cargando
               ? "Consultando carta..."
-              : `${totalRegistros} ${totalRegistros === 1 ? "plato encontrado" : "platos encontrados"}`}
+              : menus.length === 0
+                ? `Mostrando ${sugerenciasVisibles.length} platos recomendados de nuestra carta`
+                : `${totalRegistros} ${totalRegistros === 1 ? "plato encontrado" : "platos encontrados"}`}
           </p>
-          {totalPaginas > 1 && !cargando && (
+          {totalPaginas > 1 && !cargando && menus.length > 0 && (
             <p>
               Página <span className="font-semibold text-cream">{pagina}</span> de{" "}
               <span className="font-semibold text-cream">{totalPaginas}</span>
@@ -400,24 +500,6 @@ const Home = () => {
               </div>
             ))}
           </div>
-        ) : error ? (
-          <div className="bistro-card flex flex-col items-center gap-4 py-12 text-center">
-            <AlertTriangle className="h-10 w-10 text-ember" aria-hidden="true" />
-            <div>
-              <h2 className="font-display text-xl font-semibold text-cream">
-                No pudimos cargar la carta
-              </h2>
-              <p className="mt-1 text-sm text-muted">{error}</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setRecargaId((prev) => prev + 1)}
-              className="btn-outline-warm"
-            >
-              <RefreshCw className="h-4 w-4" aria-hidden="true" />
-              Reintentar
-            </button>
-          </div>
         ) : menus.length === 0 ? (
           <div className="space-y-6">
             <div className="bistro-card flex flex-col items-start justify-between gap-4 border-crimson/60 bg-crimson/15 p-5 sm:flex-row sm:items-center sm:p-6">
@@ -447,52 +529,34 @@ const Home = () => {
               )}
             </div>
 
-            {cargandoSugerencias ? (
-              <div
-                role="status"
-                aria-label="Cargando platos recomendados"
-                className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3"
-              >
-                {Array.from({ length: 3 }).map((_, idx) => (
-                  <div key={idx} className="bistro-card animate-pulse overflow-hidden p-0">
-                    <div className="h-48 bg-input" />
-                    <div className="space-y-3 p-5">
-                      <div className="h-5 w-3/4 rounded bg-input" />
-                      <div className="h-10 rounded bg-input" />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              sugerenciasVisibles.length > 0 && (
-                <div className="space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="inline-flex items-center gap-2 font-display text-xl font-bold text-cream">
-                      <Sparkles className="h-5 w-5 text-ember-hover" aria-hidden="true" />
-                      Platos disponibles y recomendados
-                    </h3>
-                    <span className="rounded-full border border-crimson/60 bg-crimson/20 px-3 py-1 text-xs font-medium text-red-200">
-                      Sugerencias de la carta
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                    {sugerenciasVisibles.map((menu) => {
-                      const idMenu = menu._id ?? menu.id;
-                      return (
-                        <TarjetaPlato
-                          key={idMenu}
-                          menu={menu}
-                          cantidadEnPedido={cantidadesPorId.get(idMenu) || 0}
-                          esAdmin={esAdmin}
-                          onAgregar={manejarAgregar}
-                          onRestar={restarMenu}
-                        />
-                      );
-                    })}
-                  </div>
+            {sugerenciasVisibles.length > 0 && (
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="inline-flex items-center gap-2 font-display text-xl font-bold text-cream">
+                    <Sparkles className="h-5 w-5 text-ember-hover" aria-hidden="true" />
+                    Platos disponibles y recomendados
+                  </h3>
+                  <span className="rounded-full border border-crimson/60 bg-crimson/20 px-3 py-1 text-xs font-medium text-red-200">
+                    Sugerencias de la carta
+                  </span>
                 </div>
-              )
+
+                <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                  {sugerenciasVisibles.map((menu) => {
+                    const idMenu = menu._id ?? menu.id;
+                    return (
+                      <TarjetaPlato
+                        key={idMenu}
+                        menu={menu}
+                        cantidadEnPedido={cantidadesPorId.get(idMenu) || 0}
+                        esAdmin={esAdmin}
+                        onAgregar={manejarAgregar}
+                        onRestar={restarMenu}
+                      />
+                    );
+                  })}
+                </div>
+              </div>
             )}
           </div>
         ) : (
