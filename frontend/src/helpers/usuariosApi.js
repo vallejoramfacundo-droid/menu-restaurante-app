@@ -28,8 +28,8 @@ export const actualizarPerfilAPI = (datos) =>
 export const enviarContactoAPI = (datos) =>
   apiJson("/usuarios/contacto", { method: "POST", body: datos });
 
-export const listarUsuariosAdminAPI = () =>
-  apiJson("/usuarios", { auth: true });
+export const listarUsuariosAdminAPI = ({ signal } = {}) =>
+  apiJson("/usuarios", { auth: true, signal });
 
 export const crearUsuarioAdminAPI = (datos) =>
   apiJson("/usuarios", { method: "POST", body: datos, auth: true });

@@ -11,8 +11,8 @@ const construirQuery = (filtros = {}) => {
   return query ? `?${query}` : "";
 };
 
-export const listarCategoriasAPI = ({ todas = false } = {}) =>
-  apiJson(`/categorias${todas ? "?todas=true" : ""}`);
+export const listarCategoriasAPI = ({ todas = false, signal } = {}) =>
+  apiJson(`/categorias${todas ? "?todas=true" : ""}`, { signal });
 
 export const crearCategoriaAPI = (datos) =>
   apiJson("/categorias", { method: "POST", body: datos, auth: true });
@@ -30,8 +30,8 @@ export const cambiarEstadoCategoriaAPI = (id, estado) =>
 export const eliminarCategoriaAPI = (id) =>
   apiJson(`/categorias/${id}`, { method: "DELETE", auth: true });
 
-export const listarMenusAPI = (filtros = {}) =>
-  apiJson(`/menus${construirQuery(filtros)}`);
+export const listarMenusAPI = (filtros = {}, { signal } = {}) =>
+  apiJson(`/menus${construirQuery(filtros)}`, { signal });
 
 export const obtenerMenuPorIdAPI = (id) =>
   apiJson(`/menus/${id}`, { auth: true });

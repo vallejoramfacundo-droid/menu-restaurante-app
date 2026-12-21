@@ -2,12 +2,10 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import Swal from "sweetalert2";
 import {
-  AlertTriangle,
   Info,
   Loader2,
   Plus,
   ReceiptText,
-  RefreshCw,
   RotateCcw,
   ShieldCheck,
   Tag,
@@ -21,78 +19,122 @@ import {
 } from "../../../helpers/menusApi";
 import { listarUsuariosAdminAPI } from "../../../helpers/usuariosApi";
 import { listarPedidosAdminAPI } from "../../../helpers/pedidosApi";
+import {
+  CARTA_FALLBACK,
+  CATEGORIAS_FALLBACK,
+  PEDIDOS_FALLBACK,
+  USUARIOS_FALLBACK,
+} from "../../../helpers/cartaFallback";
 import { SWAL_BISTRO } from "../../../helpers/formato";
 import EstadisticasAdmin from "./EstadisticasAdmin";
 import TabMenusAdmin from "./TabMenusAdmin";
 import TabCategoriasAdmin from "./TabCategoriasAdmin";
 import TabPedidosAdmin from "./TabPedidosAdmin";
 
+const TIMEOUT_PANEL_MS = 4500;
+const REINTENTO_PANEL_MS = 8000;
+const TIMEOUT_REINTENTO_MS = 25000;
+const MAX_REINTENTOS_PANEL = 6;
+
+const extraerLista = (data, clave) => {
+  if (Array.isArray(data)) return data;
+  return Array.isArray(data?.[clave]) ? data[clave] : [];
+};
+
 const PanelAdmin = () => {
   const { usuarioLogueado } = useAuth();
+  const esDemo = Boolean(usuarioLogueado?.esDemo);
   const [tabActiva, setTabActiva] = useState("menus");
-  const [menus, setMenus] = useState([]);
-  const [categorias, setCategorias] = useState([]);
-  const [usuarios, setUsuarios] = useState([]);
-  const [pedidos, setPedidos] = useState([]);
+  const [menus, setMenus] = useState(CARTA_FALLBACK);
+  const [categorias, setCategorias] = useState(CATEGORIAS_FALLBACK);
+  const [usuarios, setUsuarios] = useState(USUARIOS_FALLBACK);
+  const [pedidos, setPedidos] = useState(PEDIDOS_FALLBACK);
   const [cargando, setCargando] = useState(true);
+  const [usandoFallback, setUsandoFallback] = useState(false);
   const [restaurando, setRestaurando] = useState(false);
-  const [error, setError] = useState("");
   const [recargaId, setRecargaId] = useState(0);
 
   const cargarDatos = useCallback(() => {
     setRecargaId((prev) => prev + 1);
   }, []);
 
+  const consultarPanel = useCallback(
+    async (signal) => {
+      const [resMenus, resCategorias, resUsuarios, resPedidos] = await Promise.all([
+        listarMenusAPI({ limite: 200 }, { signal }).catch(() => null),
+        listarCategoriasAPI({ todas: true, signal }).catch(() => null),
+        esDemo ? Promise.resolve(null) : listarUsuariosAdminAPI({ signal }).catch(() => null),
+        esDemo ? Promise.resolve(null) : listarPedidosAdminAPI("", { signal }).catch(() => null),
+      ]);
+
+      const menusOk = Boolean(resMenus?.ok);
+      const categoriasOk = Boolean(resCategorias?.ok);
+      if (!menusOk && !categoriasOk) {
+        return { ok: false };
+      }
+
+      const listaMenus = menusOk
+        ? extraerLista(await resMenus.json().catch(() => null), "menus")
+        : [];
+      const listaCategorias = categoriasOk
+        ? extraerLista(await resCategorias.json().catch(() => null), "categorias")
+        : [];
+
+      let listaUsuarios = null;
+      if (resUsuarios?.ok) {
+        listaUsuarios = extraerLista(await resUsuarios.json().catch(() => null), "usuarios");
+      }
+
+      let listaPedidos = null;
+      if (resPedidos?.ok) {
+        listaPedidos = extraerLista(await resPedidos.json().catch(() => null), "pedidos");
+      }
+
+      const faltaAlgoPrincipal = listaMenus.length === 0 || listaCategorias.length === 0;
+      return {
+        ok: !faltaAlgoPrincipal,
+        menus: listaMenus.length > 0 ? listaMenus : CARTA_FALLBACK,
+        categorias: listaCategorias.length > 0 ? listaCategorias : CATEGORIAS_FALLBACK,
+        usuarios: listaUsuarios !== null ? listaUsuarios : USUARIOS_FALLBACK,
+        pedidos: listaPedidos !== null ? listaPedidos : PEDIDOS_FALLBACK,
+      };
+    },
+    [esDemo],
+  );
+
   useEffect(() => {
     let activo = true;
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), TIMEOUT_PANEL_MS);
 
     const obtenerDatos = async () => {
       try {
-        const [resMenus, resCategorias, resUsuarios, resPedidos] = await Promise.all([
-          listarMenusAPI(),
-          listarCategoriasAPI({ todas: true }),
-          listarUsuariosAdminAPI().catch(() => null),
-          listarPedidosAdminAPI().catch(() => null),
-        ]);
-
-        if (!resMenus.ok) {
-          const body = await resMenus.json().catch(() => ({}));
-          throw new Error(body.mensaje || "No se pudo obtener la lista de menús.");
-        }
-        if (!resCategorias.ok) {
-          const body = await resCategorias.json().catch(() => ({}));
-          throw new Error(body.mensaje || "No se pudo obtener la lista de categorías.");
-        }
-
-        const dataMenus = await resMenus.json();
-        const dataCategorias = await resCategorias.json();
+        const resultado = await consultarPanel(controller.signal);
         if (!activo) return;
 
-        setError("");
-        setMenus(Array.isArray(dataMenus) ? dataMenus : dataMenus.menus || []);
-        setCategorias(
-          Array.isArray(dataCategorias) ? dataCategorias : dataCategorias.categorias || [],
-        );
-
-        if (resUsuarios?.ok) {
-          const dataUsuarios = await resUsuarios.json().catch(() => []);
-          if (activo) {
-            setUsuarios(
-              Array.isArray(dataUsuarios) ? dataUsuarios : dataUsuarios.usuarios || [],
-            );
-          }
+        if (resultado.ok) {
+          setMenus(resultado.menus);
+          setCategorias(resultado.categorias);
+          setUsuarios(resultado.usuarios);
+          setPedidos(resultado.pedidos);
+          setUsandoFallback(false);
+        } else {
+          setMenus(resultado.menus || CARTA_FALLBACK);
+          setCategorias(resultado.categorias || CATEGORIAS_FALLBACK);
+          setUsuarios(resultado.usuarios || USUARIOS_FALLBACK);
+          setPedidos(resultado.pedidos || PEDIDOS_FALLBACK);
+          setUsandoFallback(true);
         }
-        if (resPedidos?.ok) {
-          const dataPedidos = await resPedidos.json().catch(() => []);
-          if (activo) {
-            setPedidos(
-              Array.isArray(dataPedidos) ? dataPedidos : dataPedidos.pedidos || [],
-            );
-          }
+      } catch {
+        if (activo) {
+          setMenus(CARTA_FALLBACK);
+          setCategorias(CATEGORIAS_FALLBACK);
+          setUsuarios(USUARIOS_FALLBACK);
+          setPedidos(PEDIDOS_FALLBACK);
+          setUsandoFallback(true);
         }
-      } catch (err) {
-        if (activo) setError(err.message || "Error al cargar los datos del panel.");
       } finally {
+        clearTimeout(timeoutId);
         if (activo) setCargando(false);
       }
     };
@@ -100,8 +142,53 @@ const PanelAdmin = () => {
     obtenerDatos();
     return () => {
       activo = false;
+      clearTimeout(timeoutId);
+      controller.abort();
     };
-  }, [recargaId]);
+  }, [recargaId, consultarPanel]);
+
+  useEffect(() => {
+    if (!usandoFallback) return;
+    let activo = true;
+    let intentos = 0;
+    let timerId = null;
+    let controller = null;
+
+    const reintentarEnSegundoPlano = async () => {
+      if (!activo || intentos >= MAX_REINTENTOS_PANEL) return;
+      intentos += 1;
+      controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), TIMEOUT_REINTENTO_MS);
+
+      try {
+        const resultado = await consultarPanel(controller.signal);
+        if (!activo) return;
+        if (resultado.ok) {
+          setMenus(resultado.menus);
+          setCategorias(resultado.categorias);
+          setUsuarios(resultado.usuarios);
+          setPedidos(resultado.pedidos);
+          setUsandoFallback(false);
+          return;
+        }
+      } catch {
+        // Reintenta silenciosamente sin mostrar errores
+      } finally {
+        clearTimeout(timeoutId);
+      }
+
+      if (activo && intentos < MAX_REINTENTOS_PANEL) {
+        timerId = setTimeout(reintentarEnSegundoPlano, REINTENTO_PANEL_MS);
+      }
+    };
+
+    timerId = setTimeout(reintentarEnSegundoPlano, REINTENTO_PANEL_MS);
+    return () => {
+      activo = false;
+      clearTimeout(timerId);
+      controller?.abort();
+    };
+  }, [usandoFallback, consultarPanel]);
 
   const manejarRestaurarCarta = async () => {
     const confirmacion = await Swal.fire({
@@ -280,20 +367,6 @@ const PanelAdmin = () => {
         <div className="bistro-card flex flex-col items-center gap-3 py-14 text-center">
           <Loader2 className="h-8 w-8 animate-spin text-gold" aria-hidden="true" />
           <p className="text-sm text-muted">Cargando carta y categorías...</p>
-        </div>
-      ) : error ? (
-        <div className="bistro-card flex flex-col items-center gap-4 py-12 text-center">
-          <AlertTriangle className="h-9 w-9 text-ember" aria-hidden="true" />
-          <div>
-            <h2 className="font-display text-lg font-semibold text-cream">
-              Error al cargar el panel
-            </h2>
-            <p className="mt-1 text-sm text-muted">{error}</p>
-          </div>
-          <button type="button" onClick={cargarDatos} className="btn-outline-warm">
-            <RefreshCw className="h-4 w-4" aria-hidden="true" />
-            Reintentar
-          </button>
         </div>
       ) : tabActiva === "menus" ? (
         <TabMenusAdmin menus={menus} categorias={categorias} onRecargar={cargarDatos} />

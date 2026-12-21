@@ -6,9 +6,10 @@ export const crearPedidoAPI = (datos) =>
 export const listarMisPedidosAPI = () =>
   apiJson("/pedidos/mios", { auth: true });
 
-export const listarPedidosAdminAPI = (estado = "") =>
+export const listarPedidosAdminAPI = (estado = "", { signal } = {}) =>
   apiJson(`/pedidos${estado ? `?estado=${encodeURIComponent(estado)}` : ""}`, {
     auth: true,
+    signal,
   });
 
 export const obtenerPedidoPorIdAPI = (id) =>
