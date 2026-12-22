@@ -1,21 +1,22 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import Swal from "sweetalert2";
 import {
   CalendarCheck,
-  CheckCircle2,
   RotateCcw,
+  ShoppingBag,
   UtensilsCrossed,
-  X,
 } from "lucide-react";
 import { apiJson } from "../../helpers/apiClient";
 import { CARTA_FALLBACK } from "../../helpers/cartaFallback";
-import { formatoMoneda } from "../../helpers/formato";
+import { crearPedidoAPI } from "../../helpers/pedidosApi";
+import { SWAL_BISTRO, formatoMoneda } from "../../helpers/formato";
+import { useAuth } from "../../context/AuthContext";
 import { usePedido } from "../../context/PedidoContext";
 import Titulo3D from "../common/Titulo3D";
 import FondoVideoFuego from "../common/FondoVideoFuego";
 import FiltrosCarta from "./home/FiltrosCarta";
 import TarjetaPlato from "./home/TarjetaPlato";
-import ModalMercadoPago from "./home/ModalMercadoPago";
 
 const LIMITE_CONSULTA = 100;
 const DEBOUNCE_MS = 300;
@@ -23,6 +24,7 @@ const TIMEOUT_API_MS = 4500;
 const REINTENTO_FONDO_MS = 8000;
 const TIMEOUT_REINTENTO_MS = 25000;
 const MAX_REINTENTOS_FONDO = 6;
+const REGEX_OBJECT_ID = /^[a-f\d]{24}$/i;
 const CATEGORIAS_INICIALES = [
   "Entradas",
   "Parrilla",
@@ -97,7 +99,9 @@ const construirParamsMenus = ({ orden, termino, categoria, etiqueta, soloDisponi
 };
 
 const Home = () => {
-  const { mesa, agregarMenu } = usePedido();
+  const { usuarioLogueado } = useAuth();
+  const { mesa, totalUnidades, costoTotal, agregarMenu } = usePedido();
+  const navigate = useNavigate();
 
   const [categorias, setCategorias] = useState(CATEGORIAS_INICIALES);
   const [busqueda, setBusqueda] = useState("");
@@ -110,10 +114,7 @@ const Home = () => {
   const [menus, setMenus] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [usandoFallback, setUsandoFallback] = useState(false);
-  const [platoEnPago, setPlatoEnPago] = useState(null);
-  const [confirmacionPago, setConfirmacionPago] = useState(null);
-
-  const bannerConfirmacionRef = useRef(null);
+  const [pidiendoId, setPidiendoId] = useState(null);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -298,26 +299,62 @@ const Home = () => {
     setOrden("destacados");
   }, []);
 
-  const manejarConfirmarPago = useCallback(
-    ({ menu, cantidad, total, mesa: mesaPago }) => {
-      for (let i = 0; i < cantidad; i += 1) {
-        agregarMenu(menu);
+  const manejarPedir = useCallback(
+    async (menu) => {
+      const idMenu = menu._id ?? menu.id;
+      const esMongoId = typeof idMenu === "string" && REGEX_OBJECT_ID.test(idMenu);
+
+      // Si el usuario tiene sesión real y el plato viene de MongoDB Atlas, crea el pedido vía POST /api/pedidos y pasa al checkout de Mi pedido
+      if (usuarioLogueado && !usuarioLogueado.esDemo && esMongoId) {
+        setPidiendoId(idMenu);
+        try {
+          const res = await crearPedidoAPI({
+            menus: [{ menu: idMenu, cantidad: 1 }],
+            mesa: mesa ? Number(mesa) : null,
+            notas: "",
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            throw new Error(data.mensaje || "No se pudo registrar el pedido.");
+          }
+          navigate("/pedidos", {
+            state: { pedidoRecienCreado: data.pedido },
+          });
+          return;
+        } catch (err) {
+          // Si falla la red, agrega a Mi pedido para completar desde ahí sin perder el plato
+          agregarMenu(menu);
+          Swal.fire({
+            icon: "info",
+            title: "Agregado a Mi pedido",
+            text:
+              err.message ||
+              "Guardamos tu plato en Mi pedido para confirmarlo y pagarlo desde ahí.",
+            confirmButtonText: "Ir a Mi pedido",
+            ...SWAL_BISTRO,
+          }).then((r) => {
+            if (r.isConfirmed) navigate("/pedidos");
+          });
+          return;
+        } finally {
+          setPidiendoId(null);
+        }
       }
-      setPlatoEnPago(null);
-      setConfirmacionPago({
-        plato: menu.nombre,
-        cantidad,
-        total,
-        mesa: mesaPago,
-      });
-      setTimeout(() => {
-        bannerConfirmacionRef.current?.scrollIntoView({
-          behavior: "smooth",
-          block: "center",
+
+      // Si aún no inició sesión o está usando catálogo local, guarda en Mi pedido y lleva al checkout
+      const resultado = agregarMenu(menu);
+      if (!resultado.ok) {
+        Swal.fire({
+          icon: "info",
+          title: "No se pudo agregar",
+          text: resultado.mensaje,
+          ...SWAL_BISTRO,
         });
-      }, 60);
+        return;
+      }
+      navigate("/pedidos");
     },
-    [agregarMenu],
+    [usuarioLogueado, mesa, agregarMenu, navigate],
   );
 
   return (
@@ -325,180 +362,154 @@ const Home = () => {
       <FondoVideoFuego />
 
       <div className="relative z-10 mx-auto max-w-6xl space-y-8 px-4 py-8 sm:py-10">
-      <header className="flex flex-col gap-5 border-b border-crimson/35 pb-6 lg:flex-row lg:items-end lg:justify-between">
-        <div className="space-y-2.5">
-          <Titulo3D tamano="lg" />
-          <p className="max-w-2xl text-sm text-muted">
-            Carta organizada estrictamente por sección y etiqueta. Elegí tu plato favorito y
-            presioná <strong className="text-cream">Pedir</strong> para pagar rápido con QR de
-            Mercado Pago.
-          </p>
-        </div>
-
-        <Link to="/reservas" className="btn-outline-warm shrink-0 self-start lg:self-end text-sm">
-          <CalendarCheck className="h-4 w-4" aria-hidden="true" />
-          Reservas de mesas
-        </Link>
-      </header>
-
-      {confirmacionPago && (
-        <div
-          ref={bannerConfirmacionRef}
-          role="status"
-          aria-live="polite"
-          className="flex flex-col items-start justify-between gap-4 rounded-2xl border-2 border-emerald-500/60 bg-emerald-950/50 p-5 shadow-lg shadow-emerald-950/50 sm:flex-row sm:items-center"
-        >
-          <div className="flex items-start gap-3.5">
-            <CheckCircle2
-              className="mt-0.5 h-7 w-7 shrink-0 text-emerald-400"
-              aria-hidden="true"
-            />
-            <div>
-              <p className="font-display text-xl font-bold text-white sm:text-2xl">
-                Ya pediste, muchas gracias por su pedido
-              </p>
-              <p className="mt-1 text-sm text-emerald-200">
-                {confirmacionPago.cantidad}× <strong>{confirmacionPago.plato}</strong> ·{" "}
-                {formatoMoneda(confirmacionPago.total)} · Mesa {confirmacionPago.mesa} (Pago
-                confirmado vía Mercado Pago)
-              </p>
-            </div>
+        <header className="flex flex-col gap-5 border-b border-crimson/35 pb-6 lg:flex-row lg:items-end lg:justify-between">
+          <div className="space-y-2.5">
+            <Titulo3D tamano="lg" />
+            <p className="max-w-2xl text-sm text-muted">
+              Carta organizada estrictamente por sección y etiqueta. Elegí tu plato y presioná{" "}
+              <strong className="text-cream">Pedir</strong> para registrarlo y pagarlo desde{" "}
+              <strong className="text-cream">Mi pedido</strong>.
+            </p>
           </div>
-          <button
-            type="button"
-            onClick={() => setConfirmacionPago(null)}
-            aria-label="Cerrar confirmación de pedido"
-            className="inline-flex items-center gap-1 rounded-lg border border-emerald-400/40 px-3 py-1.5 text-xs font-semibold text-emerald-100 transition hover:bg-emerald-500/20 cursor-pointer"
-          >
-            <X className="h-4 w-4" aria-hidden="true" />
-            Cerrar
-          </button>
-        </div>
-      )}
 
-      <FiltrosCarta
-        busqueda={busqueda}
-        onBusquedaChange={setBusqueda}
-        categorias={categorias}
-        categoriaActiva={categoria}
-        onCategoriaChange={setCategoria}
-        etiquetaActiva={etiqueta}
-        onEtiquetaChange={setEtiqueta}
-        soloDisponibles={soloDisponibles}
-        onSoloDisponiblesChange={setSoloDisponibles}
-        orden={orden}
-        onOrdenChange={setOrden}
-        hayFiltrosActivos={hayFiltrosActivos}
-        onLimpiarFiltros={limpiarFiltros}
-        buscandoDebounce={buscandoDebounce}
-      />
-
-      <section aria-label="Carta organizada por sección">
-        {cargando ? (
-          <div
-            role="status"
-            aria-label="Cargando carta"
-            className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3"
-          >
-            {Array.from({ length: 6 }).map((_, idx) => (
-              <div key={idx} className="bistro-card animate-pulse overflow-hidden p-0">
-                <div className="h-48 bg-input" />
-                <div className="space-y-3 p-5">
-                  <div className="h-5 w-3/4 rounded bg-input" />
-                  <div className="h-10 rounded bg-input" />
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : menus.length === 0 ? (
-          <div className="bistro-card flex flex-col items-start justify-between gap-4 border-crimson/60 bg-crimson/15 p-6 sm:flex-row sm:items-center">
-            <div className="flex items-start gap-3.5">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-crimson/60 bg-espresso/80 text-ember-hover">
-                <UtensilsCrossed className="h-5 w-5" aria-hidden="true" />
-              </span>
-              <div>
-                <h2 className="font-display text-lg font-bold text-cream sm:text-xl">
-                  No hay platos en esta combinación exacta
-                </h2>
-                <p className="mt-1 text-sm text-muted">
-                  No mezclamos platos de otras categorías para mantener la carta ordenada. Probá
-                  limpiar los filtros para ver todas las secciones.
-                </p>
-              </div>
-            </div>
-            {hayFiltrosActivos && (
-              <button
-                type="button"
-                onClick={limpiarFiltros}
-                className="btn-ember shrink-0 px-4 py-2 text-sm cursor-pointer"
-              >
-                <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                Limpiar filtros
-              </button>
+          <div className="flex flex-wrap items-center gap-2.5 self-start lg:self-end">
+            {totalUnidades > 0 && (
+              <Link to="/pedidos" className="btn-ember text-sm">
+                <ShoppingBag className="h-4 w-4" aria-hidden="true" />
+                <span>
+                  Mi pedido ({totalUnidades}) · {formatoMoneda(costoTotal)}
+                </span>
+              </Link>
             )}
+            <Link to="/reservas" className="btn-outline-warm shrink-0 text-sm">
+              <CalendarCheck className="h-4 w-4" aria-hidden="true" />
+              Reservas de mesas
+            </Link>
           </div>
-        ) : etiqueta !== "Todas" && categoria === "Todas" ? (
-          <div className="space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-crimson/40 pb-3">
-              <h2 className="font-display text-2xl font-bold text-cream">
-                Selección · {etiqueta}
-              </h2>
-              <span className="rounded-full border border-crimson/65 bg-crimson/20 px-3 py-1 text-xs font-semibold text-red-200">
-                {menus.length} {menus.length === 1 ? "plato" : "platos"}
-              </span>
-            </div>
+        </header>
 
-            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {menus.map((menu) => (
-                <TarjetaPlato
-                  key={menu._id ?? menu.id}
-                  menu={menu}
-                  onPedir={setPlatoEnPago}
-                />
+        <FiltrosCarta
+          busqueda={busqueda}
+          onBusquedaChange={setBusqueda}
+          categorias={categorias}
+          categoriaActiva={categoria}
+          onCategoriaChange={setCategoria}
+          etiquetaActiva={etiqueta}
+          onEtiquetaChange={setEtiqueta}
+          soloDisponibles={soloDisponibles}
+          onSoloDisponiblesChange={setSoloDisponibles}
+          orden={orden}
+          onOrdenChange={setOrden}
+          hayFiltrosActivos={hayFiltrosActivos}
+          onLimpiarFiltros={limpiarFiltros}
+          buscandoDebounce={buscandoDebounce}
+        />
+
+        <section aria-label="Carta organizada por sección">
+          {cargando ? (
+            <div
+              role="status"
+              aria-label="Cargando carta"
+              className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3"
+            >
+              {Array.from({ length: 6 }).map((_, idx) => (
+                <div key={idx} className="bistro-card animate-pulse overflow-hidden p-0">
+                  <div className="h-48 bg-input" />
+                  <div className="space-y-3 p-5">
+                    <div className="h-5 w-3/4 rounded bg-input" />
+                    <div className="h-10 rounded bg-input" />
+                  </div>
+                </div>
               ))}
             </div>
-          </div>
-        ) : (
-          <div className="space-y-12">
-            {seccionesPorCategoria.map(([nombreCategoria, listaPlatos]) => (
-              <div key={nombreCategoria} className="space-y-5">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-crimson/40 pb-3">
-                  <h2 className="font-display text-2xl font-bold text-cream sm:text-3xl">
-                    {nombreCategoria}
-                    {etiqueta !== "Todas" && (
-                      <span className="ml-2 text-base font-medium text-ember-hover">
-                        · {etiqueta}
-                      </span>
-                    )}
+          ) : menus.length === 0 ? (
+            <div className="bistro-card flex flex-col items-start justify-between gap-4 border-crimson/60 bg-crimson/15 p-6 sm:flex-row sm:items-center">
+              <div className="flex items-start gap-3.5">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-crimson/60 bg-espresso/80 text-ember-hover">
+                  <UtensilsCrossed className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <div>
+                  <h2 className="font-display text-lg font-bold text-cream sm:text-xl">
+                    No hay platos en esta combinación exacta
                   </h2>
-                  <span className="rounded-full border border-crimson/65 bg-crimson/20 px-3 py-1 text-xs font-semibold text-red-200">
-                    {listaPlatos.length} {listaPlatos.length === 1 ? "plato" : "platos"}
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                  {listaPlatos.map((menu) => (
-                    <TarjetaPlato
-                      key={menu._id ?? menu.id}
-                      menu={menu}
-                      onPedir={setPlatoEnPago}
-                    />
-                  ))}
+                  <p className="mt-1 text-sm text-muted">
+                    No mezclamos platos de otras categorías para mantener la carta ordenada. Probá
+                    limpiar los filtros para ver todas las secciones.
+                  </p>
                 </div>
               </div>
-            ))}
-          </div>
-        )}
-      </section>
+              {hayFiltrosActivos && (
+                <button
+                  type="button"
+                  onClick={limpiarFiltros}
+                  className="btn-ember shrink-0 px-4 py-2 text-sm cursor-pointer"
+                >
+                  <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                  Limpiar filtros
+                </button>
+              )}
+            </div>
+          ) : etiqueta !== "Todas" && categoria === "Todas" ? (
+            <div className="space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-crimson/40 pb-3">
+                <h2 className="font-display text-2xl font-bold text-cream">
+                  Selección · {etiqueta}
+                </h2>
+                <span className="rounded-full border border-crimson/65 bg-crimson/20 px-3 py-1 text-xs font-semibold text-red-200">
+                  {menus.length} {menus.length === 1 ? "plato" : "platos"}
+                </span>
+              </div>
 
-      {platoEnPago && (
-        <ModalMercadoPago
-          menu={platoEnPago}
-          mesaInicial={mesa}
-          onCerrar={() => setPlatoEnPago(null)}
-          onConfirmarPago={manejarConfirmarPago}
-        />
-      )}
+              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                {menus.map((menu) => {
+                  const idMenu = menu._id ?? menu.id;
+                  return (
+                    <TarjetaPlato
+                      key={idMenu}
+                      menu={menu}
+                      onPedir={manejarPedir}
+                      pidiendo={pidiendoId === idMenu}
+                    />
+                  );
+                })}
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-12">
+              {seccionesPorCategoria.map(([nombreCategoria, listaPlatos]) => (
+                <div key={nombreCategoria} className="space-y-5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-crimson/40 pb-3">
+                    <h2 className="font-display text-2xl font-bold text-cream sm:text-3xl">
+                      {nombreCategoria}
+                      {etiqueta !== "Todas" && (
+                        <span className="ml-2 text-base font-medium text-ember-hover">
+                          · {etiqueta}
+                        </span>
+                      )}
+                    </h2>
+                    <span className="rounded-full border border-crimson/65 bg-crimson/20 px-3 py-1 text-xs font-semibold text-red-200">
+                      {listaPlatos.length} {listaPlatos.length === 1 ? "plato" : "platos"}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                    {listaPlatos.map((menu) => {
+                      const idMenu = menu._id ?? menu.id;
+                      return (
+                        <TarjetaPlato
+                          key={idMenu}
+                          menu={menu}
+                          onPedir={manejarPedir}
+                          pidiendo={pidiendoId === idMenu}
+                        />
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
       </div>
     </div>
   );

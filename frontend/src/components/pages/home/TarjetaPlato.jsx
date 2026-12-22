@@ -1,7 +1,7 @@
-import { QrCode } from "lucide-react";
+import { Loader2, ShoppingBag } from "lucide-react";
 import { FALLBACK_PLATO, formatoMoneda } from "../../../helpers/formato";
 
-const TarjetaPlato = ({ menu, onPedir }) => {
+const TarjetaPlato = ({ menu, onPedir, pidiendo = false }) => {
   const disponible = menu.estado === "disponible";
 
   return (
@@ -57,12 +57,16 @@ const TarjetaPlato = ({ menu, onPedir }) => {
 
           <button
             type="button"
-            disabled={!disponible}
+            disabled={!disponible || pidiendo}
             onClick={() => onPedir(menu)}
             className="btn-ember px-4 py-2 text-sm cursor-pointer"
           >
-            <QrCode className="h-4 w-4" aria-hidden="true" />
-            Pedir
+            {pidiendo ? (
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            ) : (
+              <ShoppingBag className="h-4 w-4" aria-hidden="true" />
+            )}
+            {pidiendo ? "Enviando..." : "Pedir"}
           </button>
         </div>
       </div>

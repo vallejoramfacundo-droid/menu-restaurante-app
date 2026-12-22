@@ -24,3 +24,6 @@ export const cambiarEstadoPedidoAPI = (id, estado) =>
 
 export const cancelarMiPedidoAPI = (id) =>
   apiJson(`/pedidos/${id}/cancelar`, { method: "PATCH", auth: true });
+
+export const pagarPedidoAPI = (id, datos = {}) =>
+  apiJson(`/pedidos/${id}/pagar`, { method: "POST", body: datos, auth: true });

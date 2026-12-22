@@ -6,8 +6,9 @@ import {
   listarMisPedidos,
   listarPedidosAdmin,
   obtenerPedidoPorId,
+  pagarPedido,
 } from "../controllers/pedidos.controllers.js";
-import { autenticador, esAdmin, soloCliente } from "../middleware/autenticador.js";
+import { autenticador, esAdmin } from "../middleware/autenticador.js";
 import {
   reglasCrearPedido,
   reglasEstadoPedido,
@@ -20,7 +21,8 @@ const router = Router();
 router.get("/mios", autenticador, listarMisPedidos);
 router.get("/", autenticador, esAdmin, validarListarPedidos, listarPedidosAdmin);
 router.get("/:id", autenticador, validarIdPedido, obtenerPedidoPorId);
-router.post("/", autenticador, soloCliente, reglasCrearPedido, crearPedido);
+router.post("/", autenticador, reglasCrearPedido, crearPedido);
+router.post("/:id/pagar", autenticador, validarIdPedido, pagarPedido);
 router.patch(
   "/:id/estado",
   autenticador,

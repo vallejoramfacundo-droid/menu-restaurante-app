@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
 import {
+  Check,
   CheckCircle2,
   Clock,
+  Copy,
+  CreditCard,
   Info,
+  Landmark,
   Loader2,
   LogIn,
   ReceiptText,
-  ShieldCheck,
   ShoppingBag,
   Trash2,
   UtensilsCrossed,
@@ -21,6 +24,7 @@ import {
   cancelarMiPedidoAPI,
   crearPedidoAPI,
   listarMisPedidosAPI,
+  pagarPedidoAPI,
 } from "../../helpers/pedidosApi";
 import { SWAL_BISTRO, formatoFecha, formatoMoneda } from "../../helpers/formato";
 import ItemSeleccionPedido from "./pedidos/ItemSeleccionPedido";
@@ -43,8 +47,15 @@ const BADGE_ESTADO = {
   },
 };
 
+const DATOS_TRANSFERENCIA_BASE = {
+  alias: "para.compartir.disfrutar",
+  cvu: "0000003100084512093412",
+  titular: "Para compartir y disfrutar",
+  entidad: "Mercado Pago",
+};
+
 const Pedidos = () => {
-  const { usuarioLogueado, esAdmin } = useAuth();
+  const { usuarioLogueado } = useAuth();
   const {
     seleccion,
     mesa,
@@ -57,22 +68,30 @@ const Pedidos = () => {
     limpiarSeleccion,
   } = usePedido();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [notas, setNotas] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [historial, setHistorial] = useState([]);
   const [cargandoHistorial, setCargandoHistorial] = useState(false);
   const [cancelandoId, setCancelandoId] = useState(null);
+  const [pagandoId, setPagandoId] = useState(null);
+  const [pedidoEnCheckout, setPedidoEnCheckout] = useState(
+    () => location.state?.pedidoRecienCreado || null,
+  );
+  const [datosTransferencia, setDatosTransferencia] = useState(DATOS_TRANSFERENCIA_BASE);
+  const [copiadoCampo, setCopiadoCampo] = useState("");
+  const [mensajePagoExitoso, setMensajePagoExitoso] = useState("");
   const [recargaHistorial, setRecargaHistorial] = useState(0);
 
-  const esClienteReal = Boolean(usuarioLogueado && !esAdmin && !usuarioLogueado.esDemo);
+  const esUsuarioReal = Boolean(usuarioLogueado && !usuarioLogueado.esDemo);
 
   const recargarHistorial = useCallback(() => {
     setRecargaHistorial((prev) => prev + 1);
   }, []);
 
   useEffect(() => {
-    if (!esClienteReal) return;
+    if (!esUsuarioReal) return;
     let activo = true;
 
     const cargarHistorial = async () => {
@@ -95,7 +114,17 @@ const Pedidos = () => {
     return () => {
       activo = false;
     };
-  }, [esClienteReal, recargaHistorial]);
+  }, [esUsuarioReal, recargaHistorial]);
+
+  const manejarCopiar = async (campo, valor) => {
+    try {
+      await navigator.clipboard.writeText(valor);
+      setCopiadoCampo(campo);
+      setTimeout(() => setCopiadoCampo(""), 1800);
+    } catch {
+      // Ignora si el navegador no permite portapapeles
+    }
+  };
 
   const manejarSumar = (item) => {
     agregarMenu({ ...item, estado: "disponible" });
@@ -125,7 +154,7 @@ const Pedidos = () => {
       const resp = await Swal.fire({
         icon: "info",
         title: "Iniciá sesión para confirmar",
-        text: "Guardamos tu selección y número de mesa para que puedas confirmar apenas ingreses.",
+        text: "Guardamos tu selección y número de mesa para que puedas confirmar y pagar apenas ingreses.",
         showCancelButton: true,
         confirmButtonText: "Ir a iniciar sesión",
         cancelButtonText: "Seguir mirando",
@@ -137,16 +166,6 @@ const Pedidos = () => {
       return;
     }
 
-    if (usuarioLogueado.esDemo) {
-      Swal.fire({
-        icon: "info",
-        title: "Perfil de demostración",
-        text: "Para guardar pedidos reales en MongoDB Atlas, iniciá sesión con una cuenta de cliente registrada.",
-        ...SWAL_BISTRO,
-      });
-      return;
-    }
-
     setEnviando(true);
     try {
       const payload = {
@@ -154,7 +173,7 @@ const Pedidos = () => {
           menu: item._id,
           cantidad: item.cantidad,
         })),
-        mesa: mesa ?? null,
+        mesa: mesa ? Number(mesa) : null,
         notas: notas.trim(),
       };
 
@@ -169,14 +188,11 @@ const Pedidos = () => {
 
       limpiarSeleccion();
       setNotas("");
+      setMensajePagoExitoso("");
+      if (data.pedido) {
+        setPedidoEnCheckout(data.pedido);
+      }
       recargarHistorial();
-
-      await Swal.fire({
-        icon: "success",
-        title: "¡Pedido confirmado!",
-        text: `Tu pedido por ${formatoMoneda(data.pedido?.costoTotal ?? costoTotal)} fue enviado a cocina.`,
-        ...SWAL_BISTRO,
-      });
     } catch (error) {
       Swal.fire({
         icon: "error",
@@ -186,6 +202,41 @@ const Pedidos = () => {
       });
     } finally {
       setEnviando(false);
+    }
+  };
+
+  const manejarPagarPedido = async (pedido) => {
+    if (!pedido?._id) return;
+    setPagandoId(pedido._id);
+    try {
+      const res = await pagarPedidoAPI(pedido._id);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.mensaje || "No se pudo iniciar el pago del pedido.");
+      }
+
+      if (data.datosTransferencia) {
+        setDatosTransferencia(data.datosTransferencia);
+      }
+
+      // Si el backend creó una preferencia real de Mercado Pago Checkout Pro, redirige
+      if (data.modo === "mercadopago" && data.initPoint) {
+        window.location.href = data.initPoint;
+        return;
+      }
+
+      setPedidoEnCheckout(null);
+      setMensajePagoExitoso(data.mensaje || "Ya pediste, muchas gracias por su pedido");
+      recargarHistorial();
+    } catch (error) {
+      Swal.fire({
+        icon: "error",
+        title: "No se pudo procesar el pago",
+        text: error.message || "Error al conectar con el servicio de pago.",
+        ...SWAL_BISTRO,
+      });
+    } finally {
+      setPagandoId(null);
     }
   };
 
@@ -208,6 +259,9 @@ const Pedidos = () => {
       if (!res.ok) {
         throw new Error(data.mensaje || "No se pudo cancelar el pedido.");
       }
+      if (pedidoEnCheckout?._id === pedido._id) {
+        setPedidoEnCheckout(null);
+      }
       recargarHistorial();
       Swal.fire({
         icon: "success",
@@ -228,26 +282,6 @@ const Pedidos = () => {
     }
   };
 
-  if (esAdmin) {
-    return (
-      <section className="mx-auto max-w-2xl px-4 py-16">
-        <div className="bistro-card flex flex-col items-center gap-4 py-12 text-center">
-          <ShieldCheck className="h-10 w-10 text-gold" aria-hidden="true" />
-          <h1 className="font-display text-2xl font-bold text-cream">
-            Vista exclusiva para clientes
-          </h1>
-          <p className="max-w-md text-sm text-muted">
-            Las cuentas de administrador no arman pedidos, pero podés ver y gestionar todos los
-            pedidos de los clientes desde el Panel de Administración.
-          </p>
-          <Link to="/administrador" className="btn-ember">
-            Ir al Panel Admin
-          </Link>
-        </div>
-      </section>
-    );
-  }
-
   return (
     <div className="mx-auto max-w-6xl space-y-10 px-4 py-8 sm:py-12">
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
@@ -260,31 +294,175 @@ const Pedidos = () => {
             Mi Pedido
           </h1>
           <p className="mt-1 text-sm text-muted">
-            Revisá los platos seleccionados, indicá tu mesa o notas para cocina y confirmá tu orden.
+            Revisá los platos seleccionados, confirmá tu orden y abonala desde el checkout o por
+            transferencia con Alias/CVU.
           </p>
         </div>
 
-        <Link to="/" className="btn-outline-warm self-start sm:self-end text-sm px-4 py-2">
+        <Link to="/carta" className="btn-outline-warm self-start sm:self-end text-sm px-4 py-2">
           <UtensilsCrossed className="h-4 w-4" aria-hidden="true" />
           Seguir viendo la carta
         </Link>
       </header>
 
-      {seleccion.length === 0 ? (
-        <section className="bistro-card flex flex-col items-center gap-4 py-14 text-center">
-          <ShoppingBag className="h-11 w-11 text-gold/70" aria-hidden="true" />
-          <div>
-            <h2 className="font-display text-2xl font-semibold text-cream">
-              Todavía no agregaste platos
-            </h2>
-            <p className="mt-1 text-sm text-muted">
-              Elegí tus platos favoritos desde la carta y volvé acá para confirmar tu pedido.
-            </p>
+      {mensajePagoExitoso && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="flex flex-col items-start justify-between gap-4 rounded-2xl border-2 border-emerald-500/60 bg-emerald-950/50 p-5 sm:flex-row sm:items-center"
+        >
+          <div className="flex items-start gap-3">
+            <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-emerald-400" aria-hidden="true" />
+            <div>
+              <p className="font-display text-xl font-bold text-white">{mensajePagoExitoso}</p>
+              <p className="mt-0.5 text-sm text-emerald-200">
+                Tu pago fue registrado correctamente y el pedido ya está en cocina.
+              </p>
+            </div>
           </div>
-          <Link to="/" className="btn-ember">
-            Explorar la carta
-          </Link>
+          <button
+            type="button"
+            onClick={() => setMensajePagoExitoso("")}
+            className="rounded-lg border border-emerald-400/40 px-3 py-1.5 text-xs font-semibold text-emerald-100 hover:bg-emerald-500/20 cursor-pointer"
+          >
+            Cerrar
+          </button>
+        </div>
+      )}
+
+      {/* Checkout / Pago del pedido recién creado */}
+      {pedidoEnCheckout && pedidoEnCheckout.estadoPago !== "aprobado" && (
+        <section
+          aria-label="Checkout y pago del pedido"
+          className="bistro-card border-crimson/65 bg-card/95 space-y-5 p-6"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-white/10 pb-4">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wider text-ember-hover">
+                Pedido registrado · #{pedidoEnCheckout._id.slice(-6).toUpperCase()}
+              </p>
+              <h2 className="mt-1 font-display text-2xl font-bold text-cream">
+                Checkout y Pago
+              </h2>
+              <p className="text-xs text-muted">
+                Total a abonar:{" "}
+                <strong className="text-cream">
+                  {formatoMoneda(pedidoEnCheckout.costoTotal)}
+                </strong>
+                {pedidoEnCheckout.mesa ? ` · Mesa ${pedidoEnCheckout.mesa}` : " · Para retirar"}
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={pagandoId === pedidoEnCheckout._id}
+              onClick={() => manejarPagarPedido(pedidoEnCheckout)}
+              className="btn-ember px-6 py-3 text-sm cursor-pointer"
+            >
+              {pagandoId === pedidoEnCheckout._id ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  Procesando pago...
+                </>
+              ) : (
+                <>
+                  <CreditCard className="h-4 w-4" aria-hidden="true" />
+                  Pagar pedido ({formatoMoneda(pedidoEnCheckout.costoTotal)})
+                </>
+              )}
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div className="rounded-xl border border-white/10 bg-espresso/80 p-4 space-y-2">
+              <p className="text-xs font-semibold uppercase tracking-wider text-muted">
+                Detalle de tu orden
+              </p>
+              <ul className="space-y-1.5 text-sm">
+                {(pedidoEnCheckout.menus || []).map((item, idx) => (
+                  <li key={`${item.menu}-${idx}`} className="flex justify-between gap-2 text-cream">
+                    <span>
+                      <strong className="text-ember-hover">{item.cantidad}×</strong> {item.nombre}
+                    </span>
+                    <span className="text-muted">
+                      {formatoMoneda(item.precioUnitario * item.cantidad)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="rounded-xl border border-crimson/50 bg-espresso/80 p-4 space-y-3">
+              <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-red-200">
+                <Landmark className="h-4 w-4 text-ember-hover" aria-hidden="true" />
+                Datos para transferencia (respaldo)
+              </p>
+              <dl className="space-y-2 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <dt className="text-muted">Alias</dt>
+                  <dd className="flex items-center gap-1.5 font-mono text-cream">
+                    {datosTransferencia.alias}
+                    <button
+                      type="button"
+                      onClick={() => manejarCopiar("alias", datosTransferencia.alias)}
+                      aria-label="Copiar Alias"
+                      className="rounded border border-white/15 p-1 text-muted hover:text-cream cursor-pointer"
+                    >
+                      {copiadoCampo === "alias" ? (
+                        <Check className="h-3.5 w-3.5 text-emerald-400" />
+                      ) : (
+                        <Copy className="h-3.5 w-3.5" />
+                      )}
+                    </button>
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <dt className="text-muted">CVU</dt>
+                  <dd className="flex items-center gap-1.5 font-mono text-cream">
+                    {datosTransferencia.cvu}
+                    <button
+                      type="button"
+                      onClick={() => manejarCopiar("cvu", datosTransferencia.cvu)}
+                      aria-label="Copiar CVU"
+                      className="rounded border border-white/15 p-1 text-muted hover:text-cream cursor-pointer"
+                    >
+                      {copiadoCampo === "cvu" ? (
+                        <Check className="h-3.5 w-3.5 text-emerald-400" />
+                      ) : (
+                        <Copy className="h-3.5 w-3.5" />
+                      )}
+                    </button>
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <dt className="text-muted">Titular / Entidad</dt>
+                  <dd className="text-cream">
+                    {datosTransferencia.titular} · {datosTransferencia.entidad}
+                  </dd>
+                </div>
+              </dl>
+            </div>
+          </div>
         </section>
+      )}
+
+      {seleccion.length === 0 ? (
+        !pedidoEnCheckout && (
+          <section className="bistro-card flex flex-col items-center gap-4 py-14 text-center">
+            <ShoppingBag className="h-11 w-11 text-gold/70" aria-hidden="true" />
+            <div>
+              <h2 className="font-display text-2xl font-semibold text-cream">
+                Todavía no agregaste platos
+              </h2>
+              <p className="mt-1 text-sm text-muted">
+                Elegí tus platos favoritos desde la carta y volvé acá para confirmar y pagar tu
+                pedido.
+              </p>
+            </div>
+            <Link to="/carta" className="btn-ember">
+              Explorar la carta
+            </Link>
+          </section>
+        )
       ) : (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           <section aria-label="Platos seleccionados" className="space-y-4 lg:col-span-8">
@@ -321,64 +499,57 @@ const Pedidos = () => {
               onSubmit={manejarConfirmarPedido}
               className="bistro-card sticky top-24 space-y-5 p-6"
             >
-              <h2 className="font-display text-xl font-bold text-cream">
-                Resumen del pedido
-              </h2>
+              <h2 className="font-display text-xl font-bold text-cream">Resumen del pedido</h2>
 
-              <div>
-                <label
-                  htmlFor="pedido-mesa"
-                  className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#d6ccc2]"
-                >
-                  Número de mesa (opcional)
-                </label>
-                <select
-                  id="pedido-mesa"
-                  value={mesa ?? ""}
-                  onChange={(e) => setMesa(e.target.value ? Number(e.target.value) : null)}
-                  className="bistro-input"
-                >
-                  <option value="">Para retirar / Sin mesa asignada</option>
-                  {Array.from({ length: 50 }, (_, idx) => idx + 1).map((num) => (
-                    <option key={num} value={num}>
-                      Mesa {num}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <div className="space-y-4">
+                <div>
+                  <label
+                    htmlFor="pedido-mesa"
+                    className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#d6ccc2]"
+                  >
+                    Número de mesa (opcional)
+                  </label>
+                  <input
+                    id="pedido-mesa"
+                    type="number"
+                    min={1}
+                    max={50}
+                    value={mesa ?? ""}
+                    onChange={(e) => setMesa(e.target.value)}
+                    placeholder="Ej: 4 (dejar vacío para retirar)"
+                    className="bistro-input"
+                  />
+                </div>
 
-              <div>
-                <label
-                  htmlFor="pedido-notas"
-                  className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#d6ccc2]"
-                >
-                  Notas para cocina (opcional)
-                </label>
-                <textarea
-                  id="pedido-notas"
-                  rows={3}
-                  maxLength={300}
-                  value={notas}
-                  onChange={(e) => setNotas(e.target.value)}
-                  placeholder="Ej: Punto de la carne jugoso, sin sal, aderezo aparte..."
-                  className="bistro-input resize-y text-sm"
-                />
-                <p className="mt-1 text-right text-[11px] text-muted">
-                  {notas.length}/300
-                </p>
+                <div>
+                  <label
+                    htmlFor="pedido-notas"
+                    className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#d6ccc2]"
+                  >
+                    Notas para cocina (opcional)
+                  </label>
+                  <textarea
+                    id="pedido-notas"
+                    rows={3}
+                    maxLength={300}
+                    value={notas}
+                    onChange={(e) => setNotas(e.target.value)}
+                    placeholder="Ej: carne bien cocida, sin sal, salsa aparte..."
+                    className="bistro-input resize-none"
+                  />
+                  <p className="mt-1 text-right text-[11px] text-muted">{notas.length}/300</p>
+                </div>
               </div>
 
               <div className="space-y-2 border-t border-white/10 pt-4 text-sm">
                 <div className="flex justify-between text-muted">
                   <span>Platos ({totalUnidades})</span>
-                  <span>{formatoMoneda(costoTotal)}</span>
+                  <span className="text-cream">{formatoMoneda(costoTotal)}</span>
                 </div>
-                {mesa && (
-                  <div className="flex justify-between text-muted">
-                    <span>Ubicación</span>
-                    <span className="text-cream">Mesa {mesa}</span>
-                  </div>
-                )}
+                <div className="flex justify-between text-muted">
+                  <span>Modalidad</span>
+                  <span className="text-cream">{mesa ? `Mesa ${mesa}` : "Retiro en local"}</span>
+                </div>
                 <div className="flex justify-between border-t border-white/10 pt-3 font-display text-xl font-bold text-cream">
                   <span>Total</span>
                   <span className="text-gold">{formatoMoneda(costoTotal)}</span>
@@ -388,31 +559,29 @@ const Pedidos = () => {
               {!usuarioLogueado && (
                 <p className="flex items-start gap-2 rounded-lg border border-crimson/60 bg-crimson/20 p-3 text-xs text-cream">
                   <Info className="mt-0.5 h-4 w-4 shrink-0 text-red-300" aria-hidden="true" />
-                  <span>
-                    Necesitás iniciar sesión como cliente para enviar tu pedido a cocina.
-                  </span>
+                  <span>Iniciá sesión para registrar tu pedido y pasar al pago online.</span>
                 </p>
               )}
 
               <button
                 type="submit"
                 disabled={enviando}
-                className="btn-ember w-full"
+                className="btn-ember w-full cursor-pointer"
               >
                 {enviando ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                    Confirmando pedido...
+                    Registrando pedido...
                   </>
                 ) : usuarioLogueado ? (
                   <>
                     <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                    Confirmar pedido
+                    Confirmar pedido y continuar al pago
                   </>
                 ) : (
                   <>
                     <LogIn className="h-4 w-4" aria-hidden="true" />
-                    Iniciar sesión y confirmar
+                    Iniciar sesión y pedir
                   </>
                 )}
               </button>
@@ -421,7 +590,7 @@ const Pedidos = () => {
         </div>
       )}
 
-      {esClienteReal && (
+      {esUsuarioReal && (
         <section aria-label="Historial de pedidos" className="space-y-4 border-t border-white/10 pt-8">
           <div className="flex items-center justify-between gap-3">
             <h2 className="font-display text-2xl font-bold text-cream flex items-center gap-2">
@@ -448,12 +617,11 @@ const Pedidos = () => {
                 const badge = BADGE_ESTADO[pedido.estado] || BADGE_ESTADO.pendiente;
                 const IconoEstado = badge.Icono;
                 const cancelando = cancelandoId === pedido._id;
+                const pagando = pagandoId === pedido._id;
+                const pagado = pedido.estadoPago === "aprobado";
 
                 return (
-                  <article
-                    key={pedido._id}
-                    className="bistro-card flex flex-col gap-4 p-5"
-                  >
+                  <article key={pedido._id} className="bistro-card flex flex-col gap-4 p-5">
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div>
                         <p className="text-xs font-semibold uppercase tracking-wider text-gold">
@@ -464,12 +632,24 @@ const Pedidos = () => {
                           {pedido.mesa ? ` · Mesa ${pedido.mesa}` : " · Para retirar"}
                         </p>
                       </div>
-                      <span
-                        className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${badge.clases}`}
-                      >
-                        <IconoEstado className="h-3.5 w-3.5" aria-hidden="true" />
-                        {badge.texto}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
+                            pagado
+                              ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
+                              : "border-crimson/60 bg-crimson/20 text-red-200"
+                          }`}
+                        >
+                          <CreditCard className="h-3 w-3" aria-hidden="true" />
+                          {pagado ? "Pagado" : "Pago pendiente"}
+                        </span>
+                        <span
+                          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${badge.clases}`}
+                        >
+                          <IconoEstado className="h-3.5 w-3.5" aria-hidden="true" />
+                          {badge.texto}
+                        </span>
+                      </div>
                     </div>
 
                     <ul className="space-y-1.5 border-y border-white/10 py-3 text-sm">
@@ -495,25 +675,42 @@ const Pedidos = () => {
                       </p>
                     )}
 
-                    <div className="mt-auto flex items-center justify-between gap-3 pt-1">
+                    <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-1">
                       <p className="font-display text-lg font-bold text-gold">
                         Total: {formatoMoneda(pedido.costoTotal)}
                       </p>
-                      {pedido.estado === "pendiente" && (
-                        <button
-                          type="button"
-                          disabled={cancelando}
-                          onClick={() => manejarCancelarPedido(pedido)}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/40 px-3 py-1.5 text-xs font-semibold text-rose-300 transition hover:bg-rose-500/20 disabled:opacity-50 cursor-pointer"
-                        >
-                          {cancelando ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                          ) : (
-                            <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                          )}
-                          Cancelar pedido
-                        </button>
-                      )}
+                      <div className="flex items-center gap-2">
+                        {pedido.estado === "pendiente" && !pagado && (
+                          <button
+                            type="button"
+                            disabled={pagando}
+                            onClick={() => manejarPagarPedido(pedido)}
+                            className="btn-ember px-3 py-1.5 text-xs cursor-pointer"
+                          >
+                            {pagando ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                            ) : (
+                              <CreditCard className="h-3.5 w-3.5" aria-hidden="true" />
+                            )}
+                            Pagar
+                          </button>
+                        )}
+                        {pedido.estado === "pendiente" && (
+                          <button
+                            type="button"
+                            disabled={cancelando}
+                            onClick={() => manejarCancelarPedido(pedido)}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/40 px-3 py-1.5 text-xs font-semibold text-rose-300 transition hover:bg-rose-500/20 disabled:opacity-50 cursor-pointer"
+                          >
+                            {cancelando ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                            ) : (
+                              <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                            )}
+                            Cancelar
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </article>
                 );

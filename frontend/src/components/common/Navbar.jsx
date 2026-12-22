@@ -70,17 +70,15 @@ const Navbar = () => {
             <span>Reservas</span>
           </NavLink>
 
-          {!esAdmin && (
-            <NavLink to="/pedidos" className={claseEnlace}>
-              <ShoppingBag className="h-4 w-4" aria-hidden="true" />
-              <span>Mi pedido</span>
-              {totalUnidades > 0 && (
-                <span className="ml-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-ember px-1.5 text-xs font-bold text-white">
-                  {totalUnidades}
-                </span>
-              )}
-            </NavLink>
-          )}
+              <NavLink to="/pedidos" className={claseEnlace}>
+                <ShoppingBag className="h-4 w-4" aria-hidden="true" />
+                <span>Mi pedido</span>
+                {totalUnidades > 0 && (
+                  <span className="ml-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-ember px-1.5 text-xs font-bold text-white">
+                    {totalUnidades}
+                  </span>
+                )}
+              </NavLink>
 
           {esAdmin && (
             <NavLink to="/administrador" className={claseEnlace}>
@@ -157,17 +155,15 @@ const Navbar = () => {
               <span>Reservas</span>
             </NavLink>
 
-            {!esAdmin && (
-              <NavLink to="/pedidos" onClick={cerrarMenu} className={claseEnlace}>
-                <ShoppingBag className="h-4 w-4" aria-hidden="true" />
-                <span>Mi pedido</span>
-                {totalUnidades > 0 && (
-                  <span className="ml-1 rounded-full bg-ember px-2 py-0.5 text-xs font-bold text-white">
-                    {totalUnidades}
-                  </span>
-                )}
-              </NavLink>
-            )}
+            <NavLink to="/pedidos" onClick={cerrarMenu} className={claseEnlace}>
+              <ShoppingBag className="h-4 w-4" aria-hidden="true" />
+              <span>Mi pedido</span>
+              {totalUnidades > 0 && (
+                <span className="ml-1 rounded-full bg-ember px-2 py-0.5 text-xs font-bold text-white">
+                  {totalUnidades}
+                </span>
+              )}
+            </NavLink>
 
             {esAdmin && (
               <NavLink

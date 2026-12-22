@@ -195,3 +195,101 @@ export const cancelarMiPedido = async (req, res) => {
     return res.status(500).json({ mensaje: "Error al cancelar el pedido" });
   }
 };
+
+const DATOS_TRANSFERENCIA = () => ({
+  alias: process.env.PAGO_ALIAS || "para.compartir.disfrutar",
+  cvu: process.env.PAGO_CVU || "0000003100084512093412",
+  titular: process.env.PAGO_TITULAR || "Para compartir y disfrutar",
+  entidad: process.env.PAGO_ENTIDAD || "Mercado Pago",
+});
+
+export const pagarPedido = async (req, res) => {
+  try {
+    const pedido = await Pedido.findById(req.params.id).populate("usuario", "nombre email");
+    if (!pedido) {
+      return res.status(404).json({ mensaje: "Pedido no encontrado" });
+    }
+
+    const esPropietario = pedido.usuario?._id?.toString() === req.user.id;
+    if (req.user.rol !== "admin" && !esPropietario) {
+      return res.status(403).json({
+        mensaje: "No tenés permiso para pagar este pedido",
+      });
+    }
+
+    if (pedido.estado === "cancelado") {
+      return res.status(400).json({
+        mensaje: "No se puede pagar un pedido cancelado",
+      });
+    }
+
+    if (pedido.estadoPago === "aprobado") {
+      return res.status(200).json({
+        mensaje: "Ya pediste, muchas gracias por su pedido",
+        modo: "aprobado",
+        pedido,
+        datosTransferencia: DATOS_TRANSFERENCIA(),
+      });
+    }
+
+    // Si hay credenciales de Mercado Pago Checkout Pro configuradas, genera preferencia real
+    const mpToken = process.env.MP_ACCESS_TOKEN;
+    if (mpToken) {
+      const clientUrl = (process.env.CLIENT_URL || "https://menu-restaurante-app-drab.vercel.app").replace(/\/$/, "");
+      const mpRes = await fetch("https://api.mercadopago.com/checkout/preferences", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${mpToken}`,
+        },
+        body: JSON.stringify({
+          external_reference: pedido._id.toString(),
+          items: pedido.menus.map((item) => ({
+            id: String(item.menu),
+            title: item.nombre,
+            quantity: item.cantidad,
+            unit_price: Number(item.precioUnitario),
+            currency_id: "ARS",
+          })),
+          back_urls: {
+            success: `${clientUrl}/pedidos?pago=aprobado&pedido=${pedido._id}`,
+            failure: `${clientUrl}/pedidos?pago=rechazado&pedido=${pedido._id}`,
+            pending: `${clientUrl}/pedidos?pago=pendiente&pedido=${pedido._id}`,
+          },
+          auto_return: "approved",
+        }),
+      });
+
+      if (mpRes.ok) {
+        const pref = await mpRes.json();
+        pedido.estadoPago = "pendiente";
+        pedido.orderIdMP = pref.id || "";
+        await pedido.save();
+        return res.status(200).json({
+          mensaje: "Preferencia de pago creada en Mercado Pago",
+          modo: "mercadopago",
+          initPoint: pref.init_point || pref.sandbox_init_point,
+          orderIdMP: pedido.orderIdMP,
+          pedido,
+          datosTransferencia: DATOS_TRANSFERENCIA(),
+        });
+      }
+    }
+
+    // Respaldo integrado: registra pago confirmado y devuelve datos de transferencia (Alias/CVU)
+    pedido.estadoPago = "aprobado";
+    pedido.orderIdMP = `PAY-${pedido._id.toString().slice(-6).toUpperCase()}`;
+    await pedido.save();
+
+    return res.status(200).json({
+      mensaje: "Ya pediste, muchas gracias por su pedido",
+      modo: "transferencia",
+      orderIdMP: pedido.orderIdMP,
+      pedido,
+      datosTransferencia: DATOS_TRANSFERENCIA(),
+    });
+  } catch (error) {
+    console.error("Error al procesar pago del pedido:", error.message);
+    return res.status(500).json({ mensaje: "Error al procesar el pago del pedido" });
+  }
+};
