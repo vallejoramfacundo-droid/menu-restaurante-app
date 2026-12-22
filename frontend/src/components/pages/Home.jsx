@@ -12,6 +12,7 @@ import { CARTA_FALLBACK } from "../../helpers/cartaFallback";
 import { formatoMoneda } from "../../helpers/formato";
 import { usePedido } from "../../context/PedidoContext";
 import Titulo3D from "../common/Titulo3D";
+import FondoVideoFuego from "../common/FondoVideoFuego";
 import FiltrosCarta from "./home/FiltrosCarta";
 import TarjetaPlato from "./home/TarjetaPlato";
 import ModalMercadoPago from "./home/ModalMercadoPago";
@@ -320,7 +321,10 @@ const Home = () => {
   );
 
   return (
-    <div className="mx-auto max-w-6xl space-y-8 px-4 py-8 sm:py-10">
+    <div className="relative min-h-screen">
+      <FondoVideoFuego />
+
+      <div className="relative z-10 mx-auto max-w-6xl space-y-8 px-4 py-8 sm:py-10">
       <header className="flex flex-col gap-5 border-b border-crimson/35 pb-6 lg:flex-row lg:items-end lg:justify-between">
         <div className="space-y-2.5">
           <Titulo3D tamano="lg" />
@@ -495,6 +499,7 @@ const Home = () => {
           onConfirmarPago={manejarConfirmarPago}
         />
       )}
+      </div>
     </div>
   );
 };
