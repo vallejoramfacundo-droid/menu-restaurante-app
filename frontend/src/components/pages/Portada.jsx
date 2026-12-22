@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { ArrowRight, CalendarCheck, ChefHat, Flame, Sparkles } from "lucide-react";
+import { ArrowRight, ChefHat, Flame, Sparkles } from "lucide-react";
 import Titulo3D from "../common/Titulo3D";
 import AnimacionChefCocinando from "../common/AnimacionChefCocinando";
 
@@ -50,18 +50,13 @@ const Portada = () => (
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+        <div className="flex items-center justify-center pt-1">
           <Link
             to="/carta"
             className="btn-ember px-8 py-3.5 text-base shadow-lg shadow-crimson/50"
           >
             Siguiente
             <ArrowRight className="h-5 w-5" aria-hidden="true" />
-          </Link>
-
-          <Link to="/reservas" className="btn-outline-warm px-6 py-3.5 text-sm">
-            <CalendarCheck className="h-4 w-4" aria-hidden="true" />
-            Reservar mesa
           </Link>
         </div>
       </div>
