@@ -48,6 +48,7 @@ const Rutas = () => {
           <Route path="/registro" element={<Registro />} />
           <Route path="/verificar" element={<Verificar />} />
           <Route path="/pedidos" element={<Pedidos />} />
+          <Route path="/pedido" element={<Navigate to="/pedidos" replace />} />
           <Route path="/nosotros" element={<Nosotros />} />
           <Route path="/contacto" element={<Contacto />} />
           <Route path="/404" element={<Error404 />} />

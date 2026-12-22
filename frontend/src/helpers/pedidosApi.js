@@ -27,3 +27,5 @@ export const cancelarMiPedidoAPI = (id) =>
 
 export const pagarPedidoAPI = (id, datos = {}) =>
   apiJson(`/pedidos/${id}/pagar`, { method: "POST", body: datos, auth: true });
+
+export const obtenerConfigPagoAPI = () => apiJson("/pedidos/config-pago");

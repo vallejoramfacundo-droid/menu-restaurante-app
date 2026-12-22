@@ -5,8 +5,10 @@ import {
   crearPedido,
   listarMisPedidos,
   listarPedidosAdmin,
+  obtenerConfigPago,
   obtenerPedidoPorId,
   pagarPedido,
+  recibirWebhookMP,
 } from "../controllers/pedidos.controllers.js";
 import { autenticador, esAdmin } from "../middleware/autenticador.js";
 import {
@@ -18,6 +20,8 @@ import {
 
 const router = Router();
 
+router.get("/config-pago", obtenerConfigPago);
+router.post("/webhook", recibirWebhookMP);
 router.get("/mios", autenticador, listarMisPedidos);
 router.get("/", autenticador, esAdmin, validarListarPedidos, listarPedidosAdmin);
 router.get("/:id", autenticador, validarIdPedido, obtenerPedidoPorId);

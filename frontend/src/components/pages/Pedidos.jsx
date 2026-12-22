@@ -24,6 +24,7 @@ import {
   cancelarMiPedidoAPI,
   crearPedidoAPI,
   listarMisPedidosAPI,
+  obtenerConfigPagoAPI,
   pagarPedidoAPI,
 } from "../../helpers/pedidosApi";
 import { SWAL_BISTRO, formatoFecha, formatoMoneda } from "../../helpers/formato";
@@ -47,11 +48,18 @@ const BADGE_ESTADO = {
   },
 };
 
-const DATOS_TRANSFERENCIA_BASE = {
-  alias: "para.compartir.disfrutar",
-  cvu: "0000003100084512093412",
-  titular: "Para compartir y disfrutar",
-  entidad: "Mercado Pago",
+const obtenerTransferenciaEnv = () => {
+  const alias = (import.meta.env.VITE_PAGO_ALIAS || "").trim();
+  const cvu = (import.meta.env.VITE_PAGO_CVU || "").trim();
+  const titular = (import.meta.env.VITE_PAGO_TITULAR || "").trim();
+  const entidad = (import.meta.env.VITE_PAGO_ENTIDAD || "").trim();
+  if (!alias && !cvu && !titular) return null;
+  return {
+    ...(alias ? { alias } : {}),
+    ...(cvu ? { cvu } : {}),
+    ...(titular ? { titular } : {}),
+    ...(entidad ? { entidad } : {}),
+  };
 };
 
 const Pedidos = () => {
@@ -79,15 +87,45 @@ const Pedidos = () => {
   const [pedidoEnCheckout, setPedidoEnCheckout] = useState(
     () => location.state?.pedidoRecienCreado || null,
   );
-  const [datosTransferencia, setDatosTransferencia] = useState(DATOS_TRANSFERENCIA_BASE);
+  const [datosTransferencia, setDatosTransferencia] = useState(obtenerTransferenciaEnv);
   const [copiadoCampo, setCopiadoCampo] = useState("");
-  const [mensajePagoExitoso, setMensajePagoExitoso] = useState("");
+  const [mensajePagoExitoso, setMensajePagoExitoso] = useState(() => {
+    const estadoUrl = new URLSearchParams(location.search).get("pago");
+    if (estadoUrl === "aprobado") return "Ya pediste, muchas gracias por su pedido";
+    return "";
+  });
+  const [avisoRetornoMP, setAvisoRetornoMP] = useState(() => {
+    const estadoUrl = new URLSearchParams(location.search).get("pago");
+    if (estadoUrl === "pendiente") return "Tu pago en Mercado Pago quedó pendiente de acreditación.";
+    if (estadoUrl === "rechazado") return "El pago en Mercado Pago no se completó. Podés reintentarlo abajo.";
+    return "";
+  });
   const [recargaHistorial, setRecargaHistorial] = useState(0);
 
   const esUsuarioReal = Boolean(usuarioLogueado && !usuarioLogueado.esDemo);
 
   const recargarHistorial = useCallback(() => {
     setRecargaHistorial((prev) => prev + 1);
+  }, []);
+
+  useEffect(() => {
+    let activo = true;
+    const cargarConfigPago = async () => {
+      try {
+        const res = await obtenerConfigPagoAPI();
+        if (!res.ok) return;
+        const data = await res.json().catch(() => null);
+        if (activo && data?.datosTransferencia) {
+          setDatosTransferencia(data.datosTransferencia);
+        }
+      } catch {
+        // Conserva configuración local de entorno si existe
+      }
+    };
+    cargarConfigPago();
+    return () => {
+      activo = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -211,21 +249,26 @@ const Pedidos = () => {
     try {
       const res = await pagarPedidoAPI(pedido._id);
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw new Error(data.mensaje || "No se pudo iniciar el pago del pedido.");
-      }
-
       if (data.datosTransferencia) {
         setDatosTransferencia(data.datosTransferencia);
       }
 
-      // Si el backend creó una preferencia real de Mercado Pago Checkout Pro, redirige
+      if (!res.ok) {
+        if (data.errorMP) console.error("Error Mercado Pago:", data.errorMP);
+        const detalleMP = data.errorMP?.message ? ` (${data.errorMP.message})` : "";
+        throw new Error(
+          data.mensaje || `No se pudo iniciar el pago en Mercado Pago.${detalleMP}`,
+        );
+      }
+
+      // Redirección al checkout real de producción de Mercado Pago
       if (data.modo === "mercadopago" && data.initPoint) {
         window.location.href = data.initPoint;
         return;
       }
 
       setPedidoEnCheckout(null);
+      setAvisoRetornoMP("");
       setMensajePagoExitoso(data.mensaje || "Ya pediste, muchas gracias por su pedido");
       recargarHistorial();
     } catch (error) {
@@ -330,6 +373,23 @@ const Pedidos = () => {
         </div>
       )}
 
+      {avisoRetornoMP && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="flex flex-col items-start justify-between gap-3 rounded-2xl border border-amber-500/50 bg-amber-950/40 p-4 text-sm text-amber-100 sm:flex-row sm:items-center"
+        >
+          <span>{avisoRetornoMP}</span>
+          <button
+            type="button"
+            onClick={() => setAvisoRetornoMP("")}
+            className="rounded-lg border border-amber-400/40 px-3 py-1 text-xs font-semibold hover:bg-amber-500/20 cursor-pointer"
+          >
+            Cerrar
+          </button>
+        </div>
+      )}
+
       {/* Checkout / Pago del pedido recién creado */}
       {pedidoEnCheckout && pedidoEnCheckout.estadoPago !== "aprobado" && (
         <section
@@ -372,7 +432,7 @@ const Pedidos = () => {
             </button>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div className={`grid grid-cols-1 gap-4 ${datosTransferencia ? "md:grid-cols-2" : ""}`}>
             <div className="rounded-xl border border-white/10 bg-espresso/80 p-4 space-y-2">
               <p className="text-xs font-semibold uppercase tracking-wider text-muted">
                 Detalle de tu orden
@@ -391,56 +451,66 @@ const Pedidos = () => {
               </ul>
             </div>
 
-            <div className="rounded-xl border border-crimson/50 bg-espresso/80 p-4 space-y-3">
-              <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-red-200">
-                <Landmark className="h-4 w-4 text-ember-hover" aria-hidden="true" />
-                Datos para transferencia (respaldo)
-              </p>
-              <dl className="space-y-2 text-xs">
-                <div className="flex items-center justify-between gap-2">
-                  <dt className="text-muted">Alias</dt>
-                  <dd className="flex items-center gap-1.5 font-mono text-cream">
-                    {datosTransferencia.alias}
-                    <button
-                      type="button"
-                      onClick={() => manejarCopiar("alias", datosTransferencia.alias)}
-                      aria-label="Copiar Alias"
-                      className="rounded border border-white/15 p-1 text-muted hover:text-cream cursor-pointer"
-                    >
-                      {copiadoCampo === "alias" ? (
-                        <Check className="h-3.5 w-3.5 text-emerald-400" />
-                      ) : (
-                        <Copy className="h-3.5 w-3.5" />
-                      )}
-                    </button>
-                  </dd>
-                </div>
-                <div className="flex items-center justify-between gap-2">
-                  <dt className="text-muted">CVU</dt>
-                  <dd className="flex items-center gap-1.5 font-mono text-cream">
-                    {datosTransferencia.cvu}
-                    <button
-                      type="button"
-                      onClick={() => manejarCopiar("cvu", datosTransferencia.cvu)}
-                      aria-label="Copiar CVU"
-                      className="rounded border border-white/15 p-1 text-muted hover:text-cream cursor-pointer"
-                    >
-                      {copiadoCampo === "cvu" ? (
-                        <Check className="h-3.5 w-3.5 text-emerald-400" />
-                      ) : (
-                        <Copy className="h-3.5 w-3.5" />
-                      )}
-                    </button>
-                  </dd>
-                </div>
-                <div className="flex items-center justify-between gap-2">
-                  <dt className="text-muted">Titular / Entidad</dt>
-                  <dd className="text-cream">
-                    {datosTransferencia.titular} · {datosTransferencia.entidad}
-                  </dd>
-                </div>
-              </dl>
-            </div>
+            {datosTransferencia && (
+              <div className="rounded-xl border border-crimson/50 bg-espresso/80 p-4 space-y-3">
+                <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-red-200">
+                  <Landmark className="h-4 w-4 text-ember-hover" aria-hidden="true" />
+                  Datos para transferencia (respaldo)
+                </p>
+                <dl className="space-y-2 text-xs">
+                  {datosTransferencia.alias && (
+                    <div className="flex items-center justify-between gap-2">
+                      <dt className="text-muted">Alias</dt>
+                      <dd className="flex items-center gap-1.5 font-mono text-cream">
+                        {datosTransferencia.alias}
+                        <button
+                          type="button"
+                          onClick={() => manejarCopiar("alias", datosTransferencia.alias)}
+                          aria-label="Copiar Alias"
+                          className="rounded border border-white/15 p-1 text-muted hover:text-cream cursor-pointer"
+                        >
+                          {copiadoCampo === "alias" ? (
+                            <Check className="h-3.5 w-3.5 text-emerald-400" />
+                          ) : (
+                            <Copy className="h-3.5 w-3.5" />
+                          )}
+                        </button>
+                      </dd>
+                    </div>
+                  )}
+                  {datosTransferencia.cvu && (
+                    <div className="flex items-center justify-between gap-2">
+                      <dt className="text-muted">CVU</dt>
+                      <dd className="flex items-center gap-1.5 font-mono text-cream">
+                        {datosTransferencia.cvu}
+                        <button
+                          type="button"
+                          onClick={() => manejarCopiar("cvu", datosTransferencia.cvu)}
+                          aria-label="Copiar CVU"
+                          className="rounded border border-white/15 p-1 text-muted hover:text-cream cursor-pointer"
+                        >
+                          {copiadoCampo === "cvu" ? (
+                            <Check className="h-3.5 w-3.5 text-emerald-400" />
+                          ) : (
+                            <Copy className="h-3.5 w-3.5" />
+                          )}
+                        </button>
+                      </dd>
+                    </div>
+                  )}
+                  {(datosTransferencia.titular || datosTransferencia.entidad) && (
+                    <div className="flex items-center justify-between gap-2">
+                      <dt className="text-muted">Titular / Entidad</dt>
+                      <dd className="text-cream">
+                        {[datosTransferencia.titular, datosTransferencia.entidad]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </dd>
+                    </div>
+                  )}
+                </dl>
+              </div>
+            )}
           </div>
         </section>
       )}

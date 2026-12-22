@@ -1,3 +1,4 @@
+import { MercadoPagoConfig, Payment, Preference } from "mercadopago";
 import Menu from "../models/menu.js";
 import Pedido from "../models/pedido.js";
 import Usuario from "../models/usuario.js";
@@ -196,14 +197,38 @@ export const cancelarMiPedido = async (req, res) => {
   }
 };
 
-const DATOS_TRANSFERENCIA = () => ({
-  alias: process.env.PAGO_ALIAS || "para.compartir.disfrutar",
-  cvu: process.env.PAGO_CVU || "0000003100084512093412",
-  titular: process.env.PAGO_TITULAR || "Para compartir y disfrutar",
-  entidad: process.env.PAGO_ENTIDAD || "Mercado Pago",
-});
+const obtenerTokenMP = () =>
+  (process.env.MP_ACCESS_TOKEN || process.env.MERCADOPAGO_ACCESS_TOKEN || "").trim();
+
+const crearClienteMP = () => {
+  const accessToken = obtenerTokenMP();
+  if (!accessToken) return null;
+  return new MercadoPagoConfig({ accessToken, options: { timeout: 10000 } });
+};
+
+const obtenerDatosTransferencia = () => {
+  const alias = (process.env.PAGO_ALIAS || "").trim();
+  const cvu = (process.env.PAGO_CVU || "").trim();
+  const titular = (process.env.PAGO_TITULAR || "").trim();
+  const entidad = (process.env.PAGO_ENTIDAD || "").trim();
+  if (!alias && !cvu && !titular) return null;
+  return {
+    ...(alias ? { alias } : {}),
+    ...(cvu ? { cvu } : {}),
+    ...(titular ? { titular } : {}),
+    ...(entidad ? { entidad } : {}),
+  };
+};
+
+export const obtenerConfigPago = (_req, res) =>
+  res.status(200).json({
+    mercadoPagoActivo: Boolean(obtenerTokenMP()),
+    datosTransferencia: obtenerDatosTransferencia(),
+  });
 
 export const pagarPedido = async (req, res) => {
+  const datosTransferencia = obtenerDatosTransferencia();
+
   try {
     const pedido = await Pedido.findById(req.params.id).populate("usuario", "nombre email");
     if (!pedido) {
@@ -228,68 +253,140 @@ export const pagarPedido = async (req, res) => {
         mensaje: "Ya pediste, muchas gracias por su pedido",
         modo: "aprobado",
         pedido,
-        datosTransferencia: DATOS_TRANSFERENCIA(),
+        datosTransferencia,
       });
     }
 
-    // Si hay credenciales de Mercado Pago Checkout Pro configuradas, genera preferencia real
-    const mpToken = process.env.MP_ACCESS_TOKEN;
-    if (mpToken) {
-      const clientUrl = (process.env.CLIENT_URL || "https://menu-restaurante-app-drab.vercel.app").replace(/\/$/, "");
-      const mpRes = await fetch("https://api.mercadopago.com/checkout/preferences", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${mpToken}`,
-        },
-        body: JSON.stringify({
-          external_reference: pedido._id.toString(),
-          items: pedido.menus.map((item) => ({
-            id: String(item.menu),
-            title: item.nombre,
-            quantity: item.cantidad,
-            unit_price: Number(item.precioUnitario),
-            currency_id: "ARS",
-          })),
-          back_urls: {
-            success: `${clientUrl}/pedidos?pago=aprobado&pedido=${pedido._id}`,
-            failure: `${clientUrl}/pedidos?pago=rechazado&pedido=${pedido._id}`,
-            pending: `${clientUrl}/pedidos?pago=pendiente&pedido=${pedido._id}`,
-          },
-          auto_return: "approved",
-        }),
+    const clienteMP = crearClienteMP();
+    if (!clienteMP) {
+      console.error(
+        "Error Mercado Pago: falta configurar MP_ACCESS_TOKEN o MERCADOPAGO_ACCESS_TOKEN",
+      );
+      return res.status(503).json({
+        mensaje:
+          "Falta configurar MP_ACCESS_TOKEN (o MERCADOPAGO_ACCESS_TOKEN) en las variables de entorno del backend.",
+        codigo: "MP_NO_CONFIGURADO",
+        datosTransferencia,
       });
+    }
 
-      if (mpRes.ok) {
-        const pref = await mpRes.json();
-        pedido.estadoPago = "pendiente";
-        pedido.orderIdMP = pref.id || "";
-        await pedido.save();
-        return res.status(200).json({
-          mensaje: "Preferencia de pago creada en Mercado Pago",
-          modo: "mercadopago",
-          initPoint: pref.init_point || pref.sandbox_init_point,
-          orderIdMP: pedido.orderIdMP,
-          pedido,
-          datosTransferencia: DATOS_TRANSFERENCIA(),
+    const frontendUrl = (
+      process.env.CLIENT_URL ||
+      process.env.FRONTEND_URL ||
+      "https://menu-restaurante-app-drab.vercel.app"
+    ).replace(/\/$/, "");
+
+    const backendUrl = (
+      process.env.BACKEND_URL ||
+      process.env.RENDER_EXTERNAL_URL ||
+      "https://la-brasa-mesa-backend-l0nm.onrender.com"
+    ).replace(/\/$/, "");
+
+    const preferenceClient = new Preference(clienteMP);
+    const bodyPreferencia = {
+      external_reference: pedido._id.toString(),
+      items: pedido.menus.map((item) => ({
+        id: String(item.menu),
+        title: item.nombre,
+        quantity: Number(item.cantidad),
+        unit_price: Number(item.precioUnitario),
+        currency_id: "ARS",
+      })),
+      back_urls: {
+        success: `${frontendUrl}/pedidos?pago=aprobado&pedido=${pedido._id}`,
+        failure: `${frontendUrl}/pedidos?pago=rechazado&pedido=${pedido._id}`,
+        pending: `${frontendUrl}/pedidos?pago=pendiente&pedido=${pedido._id}`,
+      },
+      notification_url: `${backendUrl}/api/pedidos/webhook`,
+      ...(frontendUrl.startsWith("https://") ? { auto_return: "approved" } : {}),
+    };
+
+    try {
+      const preferencia = await preferenceClient.create({ body: bodyPreferencia });
+      if (!preferencia?.init_point) {
+        console.error("Error Mercado Pago: preferencia sin init_point:", preferencia);
+        return res.status(502).json({
+          mensaje: "Mercado Pago no devolvió una URL de pago de producción (init_point).",
+          errorMP: preferencia,
+          datosTransferencia,
         });
       }
+
+      pedido.estadoPago = "pendiente";
+      pedido.orderIdMP = preferencia.id || "";
+      await pedido.save();
+
+      return res.status(200).json({
+        mensaje: "Preferencia de pago creada en Mercado Pago",
+        modo: "mercadopago",
+        initPoint: preferencia.init_point,
+        orderIdMP: pedido.orderIdMP,
+        pedido,
+        datosTransferencia,
+      });
+    } catch (mpError) {
+      const statusMP = Number(mpError?.status || mpError?.statusCode || 502);
+      const detalleErrorMP = {
+        status: statusMP,
+        code: mpError?.code || mpError?.error || "MP_SDK_ERROR",
+        message: mpError?.message || "Error desconocido del SDK de Mercado Pago",
+        cause: mpError?.cause || null,
+      };
+      console.error("Error SDK Mercado Pago al crear preferencia:", detalleErrorMP);
+      return res.status(statusMP >= 400 && statusMP < 600 ? statusMP : 502).json({
+        mensaje: `Mercado Pago rechazó la creación del pago: ${detalleErrorMP.message}`,
+        errorMP: detalleErrorMP,
+        datosTransferencia,
+      });
+    }
+  } catch (error) {
+    console.error("Error al procesar pago del pedido:", error);
+    return res.status(500).json({
+      mensaje: error?.message || "Error interno al procesar el pago del pedido",
+      datosTransferencia,
+    });
+  }
+};
+
+export const recibirWebhookMP = async (req, res) => {
+  try {
+    const tipo = req.body?.type || req.query?.topic || req.query?.type;
+    const paymentId = req.body?.data?.id || req.query?.["data.id"] || req.query?.id;
+
+    if (!paymentId || (tipo && tipo !== "payment")) {
+      return res.status(200).json({ recibido: true });
     }
 
-    // Respaldo integrado: registra pago confirmado y devuelve datos de transferencia (Alias/CVU)
-    pedido.estadoPago = "aprobado";
-    pedido.orderIdMP = `PAY-${pedido._id.toString().slice(-6).toUpperCase()}`;
-    await pedido.save();
+    const clienteMP = crearClienteMP();
+    if (!clienteMP) {
+      console.error("Webhook MP recibido pero falta MP_ACCESS_TOKEN");
+      return res.status(200).json({ recibido: true });
+    }
 
-    return res.status(200).json({
-      mensaje: "Ya pediste, muchas gracias por su pedido",
-      modo: "transferencia",
-      orderIdMP: pedido.orderIdMP,
-      pedido,
-      datosTransferencia: DATOS_TRANSFERENCIA(),
+    const pago = await new Payment(clienteMP).get({ id: String(paymentId) });
+    const pedidoId = pago?.external_reference;
+    if (!pedidoId) {
+      return res.status(200).json({ recibido: true });
+    }
+
+    const mapaEstados = {
+      approved: "aprobado",
+      rejected: "rechazado",
+      cancelled: "rechazado",
+      pending: "pendiente",
+      in_process: "pendiente",
+    };
+    const estadoPago = mapaEstados[pago.status] || "pendiente";
+
+    await Pedido.findByIdAndUpdate(pedidoId, {
+      $set: { estadoPago, orderIdMP: String(paymentId) },
     });
+
+    return res.status(200).json({ recibido: true, pedidoId, estadoPago });
   } catch (error) {
-    console.error("Error al procesar pago del pedido:", error.message);
-    return res.status(500).json({ mensaje: "Error al procesar el pago del pedido" });
+    console.error("Error al procesar webhook de Mercado Pago:", error);
+    return res.status(500).json({
+      mensaje: error?.message || "Error al procesar webhook de Mercado Pago",
+    });
   }
 };
