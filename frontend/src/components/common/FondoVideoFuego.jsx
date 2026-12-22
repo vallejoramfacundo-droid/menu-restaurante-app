@@ -40,14 +40,14 @@ const FondoVideoFuego = () => {
           playsInline
           preload="auto"
           onError={() => setFalloVideo(true)}
-          className="absolute inset-0 h-full w-full object-cover opacity-90 mix-blend-screen"
+          className="absolute inset-0 h-full w-full object-cover opacity-85"
         />
       )}
 
-      {/* Overlay oscuro suave para que el fuego se vea vivo sin perder contraste */}
+      {/* Overlay oscuro suave para que el fuego se vea nítido sin perder contraste */}
       <div
         className="absolute inset-0"
-        style={{ backgroundColor: "rgba(10, 10, 10, 0.48)" }}
+        style={{ backgroundColor: "rgba(10, 10, 10, 0.38)" }}
       />
     </div>
   );
