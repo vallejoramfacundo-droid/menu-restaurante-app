@@ -3,7 +3,7 @@ import { MapPin, Phone } from "lucide-react";
 import IconoBrujulaGastronomica from "./IconoBrujulaGastronomica";
 
 const Footer = () => (
-  <footer className="mt-auto border-t border-crimson/40 bg-card/90">
+  <footer className="relative z-10 mt-auto border-t border-crimson/40 bg-card/90 backdrop-blur-xs">
     <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-6 px-4 py-8 sm:flex-row sm:items-center">
       <Link to="/" className="inline-flex items-center gap-2.5 text-cream">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-crimson/60 bg-espresso text-ember-hover shadow-sm shadow-black/70">

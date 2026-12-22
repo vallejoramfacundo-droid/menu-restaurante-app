@@ -2,10 +2,13 @@ import { Link } from "react-router-dom";
 import { ArrowRight, ChefHat, Flame, Sparkles } from "lucide-react";
 import Titulo3D from "../common/Titulo3D";
 import AnimacionChefCocinando from "../common/AnimacionChefCocinando";
+import FondoFuegoReal from "../common/FondoFuegoReal";
 
 const Portada = () => (
-  <section className="mx-auto flex max-w-5xl flex-col items-center px-4 py-10 sm:py-14">
-    <div className="bistro-card relative w-full overflow-hidden border-crimson/55 bg-gradient-to-b from-card via-espresso to-card p-6 text-center sm:p-10 md:p-12">
+  <section className="relative mx-auto flex max-w-5xl flex-col items-center px-4 py-10 sm:py-14">
+    <FondoFuegoReal />
+
+    <div className="bistro-card relative z-10 w-full overflow-hidden border-crimson/60 bg-espresso/70 p-6 text-center backdrop-blur-xs sm:p-10 md:p-12">
       <div
         aria-hidden="true"
         className="pointer-events-none absolute -top-24 left-1/2 h-56 w-96 -translate-x-1/2 rounded-full bg-ember/20 blur-3xl"
