@@ -221,11 +221,14 @@ const obtenerDatosTransferencia = () => {
   };
 };
 
-export const obtenerConfigPago = (_req, res) =>
-  res.status(200).json({
-    mercadoPagoActivo: Boolean(obtenerTokenMP()),
+export const obtenerConfigPago = (_req, res) => {
+  const mpConfigurado = Boolean(obtenerTokenMP());
+  return res.status(200).json({
+    mpConfigurado,
+    mercadoPagoActivo: mpConfigurado,
     datosTransferencia: obtenerDatosTransferencia(),
   });
+};
 
 const esPedidoPagado = (pedido) =>
   Boolean(
@@ -310,13 +313,16 @@ export const pagarPedido = async (req, res) => {
 
     const clienteMP = crearClienteMP();
     if (!clienteMP) {
-      console.error(
-        "Error Mercado Pago: falta configurar MP_ACCESS_TOKEN o MERCADOPAGO_ACCESS_TOKEN"
+      console.warn(
+        "Mercado Pago aún no configurado: falta MP_ACCESS_TOKEN o MERCADOPAGO_ACCESS_TOKEN"
       );
-      return res.status(503).json({
-        mensaje:
-          "Falta configurar MP_ACCESS_TOKEN (o MERCADOPAGO_ACCESS_TOKEN) en las variables de entorno del backend.",
+      return res.status(200).json({
+        mpConfigurado: false,
+        pagado: false,
+        modo: "en_configuracion",
         codigo: "MP_NO_CONFIGURADO",
+        mensaje: "Pago automático con Mercado Pago en configuración.",
+        pedido,
         datosTransferencia,
       });
     }
@@ -372,6 +378,7 @@ export const pagarPedido = async (req, res) => {
       await pedido.save();
 
       return res.status(200).json({
+        mpConfigurado: true,
         mensaje: "Código QR y link de pago de Mercado Pago listos para escanear",
         modo: "mercadopago",
         init_point: preferencia.init_point,
@@ -433,14 +440,14 @@ export const verificarPagoPedido = async (req, res) => {
 
     const clienteMP = crearClienteMP();
     if (!clienteMP) {
-      console.error(
-        "Error Mercado Pago al verificar pago: falta MP_ACCESS_TOKEN o MERCADOPAGO_ACCESS_TOKEN"
+      console.warn(
+        "Mercado Pago aún no configurado al verificar pago: falta MP_ACCESS_TOKEN o MERCADOPAGO_ACCESS_TOKEN"
       );
-      return res.status(503).json({
+      return res.status(200).json({
+        mpConfigurado: false,
         pagado: false,
         codigo: "MP_NO_CONFIGURADO",
-        mensaje:
-          "Falta configurar MP_ACCESS_TOKEN en las variables de entorno del backend para verificar el pago.",
+        mensaje: "Pago automático con Mercado Pago en configuración.",
         pedido,
       });
     }

@@ -33,4 +33,6 @@ export const verificarPagoPedidoAPI = (id, { paymentId = "" } = {}) => {
   return apiJson(`/pedidos/${id}/verificar-pago${qs}`, { auth: true });
 };
 
-export const obtenerConfigPagoAPI = () => apiJson("/pedidos/config-pago");
+export const obtenerConfigPagosAPI = () => apiJson("/config/pagos");
+
+export const obtenerConfigPagoAPI = obtenerConfigPagosAPI;
