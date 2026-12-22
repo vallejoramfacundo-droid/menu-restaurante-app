@@ -4,7 +4,7 @@ import { Link, useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
 import { Eye, EyeOff, Loader2, UserPlus } from "lucide-react";
 import { registrarUsuarioAPI } from "../../helpers/usuariosApi";
-import { REGEX_EMAIL, REGEX_PASSWORD } from "../../helpers/validaciones";
+import { MENSAJE_PASSWORD, REGEX_EMAIL, REGEX_PASSWORD } from "../../helpers/validaciones";
 import { SWAL_BISTRO } from "../../helpers/formato";
 import ChecklistPassword from "../common/ChecklistPassword";
 import IconoBrujulaGastronomica from "../common/IconoBrujulaGastronomica";
@@ -131,10 +131,16 @@ const Registro = () => {
             <input
               id="registro-email"
               type="email"
-              maxLength={80}
+              inputMode="email"
+              autoComplete="email"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              maxLength={120}
               placeholder="cliente@correo.com"
               className="bistro-input"
               {...register("email", {
+                setValueAs: (v) => (typeof v === "string" ? v.trim() : ""),
                 required: "El correo electrónico es obligatorio",
                 pattern: {
                   value: REGEX_EMAIL,
@@ -158,15 +164,16 @@ const Registro = () => {
               <input
                 id="registro-password"
                 type={verPass ? "text" : "password"}
+                autoComplete="new-password"
                 maxLength={18}
-                placeholder="8 a 18 caracteres"
+                placeholder="Ej: Mesa2026!"
+                aria-describedby="pista-password-registro"
                 className="bistro-input pr-10"
                 {...register("password", {
                   required: "La contraseña es obligatoria",
                   pattern: {
                     value: REGEX_PASSWORD,
-                    message:
-                      "Debe tener 8-18 caracteres, mayúscula, minúscula, número y símbolo",
+                    message: MENSAJE_PASSWORD,
                   },
                 })}
               />
@@ -179,6 +186,10 @@ const Registro = () => {
                 {verPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
             </div>
+            <p id="pista-password-registro" className="mt-1.5 text-xs text-muted">
+              Usá entre <strong className="text-cream">8 y 18 caracteres</strong> con mayúscula,
+              minúscula, número y símbolo (ej: <code className="text-red-200">Mesa2026!</code>).
+            </p>
             {errors.password && (
               <p className="mt-1 text-xs text-rose-400">{errors.password.message}</p>
             )}
@@ -196,6 +207,7 @@ const Registro = () => {
               <input
                 id="registro-confirmar"
                 type={verConfirmar ? "text" : "password"}
+                autoComplete="new-password"
                 maxLength={18}
                 placeholder="Repetí tu contraseña"
                 className="bistro-input pr-10"

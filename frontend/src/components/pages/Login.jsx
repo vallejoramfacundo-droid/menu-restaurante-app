@@ -57,7 +57,7 @@ const Login = () => {
     setEnviando(true);
     setEmailPendiente("");
     try {
-      const email = data.email.trim();
+      const email = data.email.trim().toLowerCase();
       const res = await login({ email, password: data.password });
       if (res.ok) {
         await darBienvenida(res.usuario);
@@ -68,7 +68,7 @@ const Login = () => {
         Swal.fire({ icon: "warning", title: "Cuenta pendiente de verificación", text: res.mensaje, ...SWAL_BISTRO });
         return;
       }
-      Swal.fire({ icon: "error", title: "No se pudo iniciar sesión", text: res.mensaje || "Credenciales inválidas", ...SWAL_BISTRO });
+      Swal.fire({ icon: "error", title: "No se pudo iniciar sesión", text: res.mensaje || "Correo o contraseña incorrectos", ...SWAL_BISTRO });
     } catch {
       Swal.fire({ icon: "error", title: "Error de conexión", text: "No se pudo conectar con el servidor.", ...SWAL_BISTRO });
     } finally {
@@ -95,10 +95,16 @@ const Login = () => {
             <input
               id="login-email"
               type="email"
-              maxLength={80}
+              inputMode="email"
+              autoComplete="email"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              maxLength={120}
               placeholder="cliente@correo.com"
               className="bistro-input"
               {...register("email", {
+                setValueAs: (v) => (typeof v === "string" ? v.trim() : ""),
                 required: "El correo electrónico es obligatorio",
                 pattern: { value: REGEX_EMAIL, message: "Ingresá un correo electrónico válido" },
               })}
@@ -114,13 +120,11 @@ const Login = () => {
               <input
                 id="login-password"
                 type={verPass ? "text" : "password"}
-                maxLength={18}
-                placeholder="8 a 18 caracteres"
+                autoComplete="current-password"
+                placeholder="Ingresá tu contraseña"
                 className="bistro-input pr-10"
                 {...register("password", {
                   required: "La contraseña es obligatoria",
-                  minLength: { value: 8, message: "Mínimo 8 caracteres" },
-                  maxLength: { value: 18, message: "Máximo 18 caracteres" },
                 })}
               />
               <button

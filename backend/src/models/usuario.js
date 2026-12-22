@@ -17,7 +17,7 @@ const usuarioSchema = new Schema(
       trim: true,
       lowercase: true,
       validate: {
-        validator: (valor) => /^[\w-.]+@([\w-]+\.)+[\w-]{2,4}$/.test(valor),
+        validator: (valor) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(valor),
         message: "El correo electrónico no tiene un formato válido",
       },
     },

@@ -36,7 +36,7 @@ export const reglasContacto = [
     .trim()
     .notEmpty().withMessage("Tu email es obligatorio")
     .isEmail().withMessage("Formato de email inválido")
-    .normalizeEmail(),
+    .toLowerCase(),
   body("mensaje")
     .trim()
     .notEmpty().withMessage("El mensaje es obligatorio")

@@ -82,10 +82,10 @@ export const login = async (req, res) => {
     const { email, password } = req.body;
     const u = await Usuario.findOne({ email });
     if (!u || !(await bcrypt.compare(password, u.password))) {
-      return res.status(401).json({ mensaje: "Credenciales inválidas" });
+      return res.status(401).json({ mensaje: "Correo o contraseña incorrectos" });
     }
     if (u.estado !== "activo") {
-      return res.status(403).json({ mensaje: "Tu cuenta se encuentra inactiva. Contacta al administrador" });
+      return res.status(403).json({ mensaje: "Cuenta inactiva. Contactá al administrador" });
     }
     if (!u.isVerified) {
       return res.status(403).json({ mensaje: "La cuenta aún no fue verificada" });

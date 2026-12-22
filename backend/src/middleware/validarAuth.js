@@ -8,7 +8,7 @@ const reglaEmail = () =>
     .trim()
     .notEmpty().withMessage("El correo electrónico es obligatorio")
     .isEmail().withMessage("Formato de correo electrónico inválido")
-    .normalizeEmail();
+    .toLowerCase();
 
 export const reglasBaseRegistro = [
   body("nombre")
@@ -26,8 +26,8 @@ export const reglasRegistro = [...reglasBaseRegistro, resultadoValidacion];
 export const reglasLogin = [
   reglaEmail(),
   body("password")
-    .notEmpty().withMessage("La contraseña es obligatoria")
-    .isLength({ min: 8, max: 18 }).withMessage("La contraseña debe tener entre 8 y 18 caracteres"),
+    .isString().withMessage("La contraseña es obligatoria")
+    .notEmpty().withMessage("La contraseña es obligatoria"),
   resultadoValidacion,
 ];
 

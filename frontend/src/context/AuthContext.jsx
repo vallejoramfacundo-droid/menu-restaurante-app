@@ -60,7 +60,14 @@ export const AuthProvider = ({ children }) => {
       setUsuarioLogueado(data.usuario);
       return { ok: true, status: 200, usuario: data.usuario };
     }
-    return { ok: false, status: res.status, mensaje: data.mensaje || "Credenciales inválidas" };
+    const detalleErrores = Array.isArray(data.errores)
+      ? data.errores.map((e) => e.msg || e.mensaje).filter(Boolean).join(". ")
+      : "";
+    return {
+      ok: false,
+      status: res.status,
+      mensaje: detalleErrores || data.mensaje || "Correo o contraseña incorrectos",
+    };
   }, []);
 
   const loginDemo = useCallback((rol) => {
