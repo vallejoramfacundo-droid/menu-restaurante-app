@@ -36,7 +36,7 @@ body {
 }
 
 .bistro-card {
-  @apply rounded-2xl border border-crimson/35 bg-card/85 p-6 shadow-lg shadow-black/60 backdrop-blur-sm;
+  @apply rounded-2xl border border-crimson/40 bg-card/80 p-6 shadow-lg shadow-black/60 backdrop-blur-sm;
 }
 
 .bistro-input {
