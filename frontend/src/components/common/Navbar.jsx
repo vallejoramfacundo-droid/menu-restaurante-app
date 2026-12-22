@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, NavLink, useNavigate } from "react-router-dom";
+import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
   CalendarCheck,
   LogIn,
@@ -25,6 +25,8 @@ const Navbar = () => {
   const { usuarioLogueado, esAdmin, logout } = useAuth();
   const { totalUnidades } = usePedido();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const esPortada = pathname === "/";
   const [menuAbierto, setMenuAbierto] = useState(false);
 
   const cerrarMenu = () => setMenuAbierto(false);
@@ -54,10 +56,12 @@ const Navbar = () => {
           </span>
         </Link>
 
-        <div className="hidden items-center gap-1 md:flex">
-          <NavLink to="/" end className={claseEnlace}>
-            Inicio
-          </NavLink>
+        {!esPortada && (
+          <>
+            <div className="hidden items-center gap-1 md:flex">
+              <NavLink to="/" end className={claseEnlace}>
+                Inicio
+              </NavLink>
           <NavLink to="/carta" className={claseEnlace}>
             Carta
           </NavLink>
@@ -122,22 +126,24 @@ const Navbar = () => {
           )}
         </div>
 
-        <button
-          type="button"
-          onClick={() => setMenuAbierto((prev) => !prev)}
-          aria-expanded={menuAbierto}
-          aria-label={menuAbierto ? "Cerrar menú" : "Abrir menú"}
-          className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-crimson/45 text-cream transition hover:border-ember-hover md:hidden cursor-pointer"
-        >
-          {menuAbierto ? (
-            <X className="h-5 w-5" aria-hidden="true" />
-          ) : (
-            <Menu className="h-5 w-5" aria-hidden="true" />
-          )}
-        </button>
+            <button
+              type="button"
+              onClick={() => setMenuAbierto((prev) => !prev)}
+              aria-expanded={menuAbierto}
+              aria-label={menuAbierto ? "Cerrar menú" : "Abrir menú"}
+              className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-crimson/45 text-cream transition hover:border-ember-hover md:hidden cursor-pointer"
+            >
+              {menuAbierto ? (
+                <X className="h-5 w-5" aria-hidden="true" />
+              ) : (
+                <Menu className="h-5 w-5" aria-hidden="true" />
+              )}
+            </button>
+          </>
+        )}
       </nav>
 
-      {menuAbierto && (
+      {!esPortada && menuAbierto && (
         <div className="border-t border-crimson/40 bg-card px-4 py-4 md:hidden">
           <div className="flex flex-col gap-1.5">
             <NavLink to="/" end onClick={cerrarMenu} className={claseEnlace}>

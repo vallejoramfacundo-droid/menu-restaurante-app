@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight } from "lucide-react";
+import { LogIn } from "lucide-react";
 import Titulo3D from "../common/Titulo3D";
 import { FALLBACK_PLATO } from "../../helpers/formato";
 
@@ -65,11 +65,11 @@ const Portada = () => {
         <Titulo3D tamano="xl" centrado />
 
         <Link
-          to="/carta"
+          to="/login"
           className="btn-ember px-9 py-3.5 text-base shadow-xl shadow-black/60"
         >
-          Siguiente
-          <ArrowRight className="h-5 w-5" aria-hidden="true" />
+          <LogIn className="h-5 w-5" aria-hidden="true" />
+          Iniciar sesión
         </Link>
       </div>
 

@@ -27,7 +27,11 @@ const Login = () => {
   });
 
   const rutaPostLogin = (rol) =>
-    rol === "admin" ? "/administrador" : destino === "/login" ? "/" : destino;
+    rol === "admin"
+      ? "/administrador"
+      : destino === "/login" || destino === "/"
+        ? "/carta"
+        : destino;
 
   const darBienvenida = async ({ nombre, rol }) => {
     await Swal.fire({
