@@ -11,7 +11,7 @@ const Error404 = () => (
     <p className="mt-3 text-muted">
       La página que buscás se quedó sin servir: puede que el enlace esté roto o que la dirección haya cambiado.
     </p>
-    <Link to="/" className="btn-ember mt-8">
+    <Link to="/carta" className="btn-ember mt-8">
       <UtensilsCrossed className="h-4 w-4" /> Volver a la carta
     </Link>
   </section>

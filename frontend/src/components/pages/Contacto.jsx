@@ -2,9 +2,7 @@ import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import Swal from "sweetalert2";
 import {
-  Clock,
   Loader2,
-  Mail,
   MapPin,
   Phone,
   Send,
@@ -192,36 +190,23 @@ const Contacto = () => {
         <aside className="space-y-4 lg:col-span-5">
           <div className="bistro-card space-y-5 p-6 sm:p-8">
             <h2 className="font-display text-xl font-bold text-cream">
-              Dónde encontrarnos
+              Ubicación y contacto
             </h2>
             <ul className="space-y-4 text-sm text-muted">
               <li className="flex items-start gap-3">
-                <MapPin className="mt-0.5 h-5 w-5 shrink-0 text-gold" aria-hidden="true" />
+                <MapPin className="mt-0.5 h-5 w-5 shrink-0 text-ember-hover" aria-hidden="true" />
                 <div>
                   <p className="font-semibold text-cream">Dirección</p>
                   <p>Av. Aconquija 1450, Yerba Buena, Tucumán</p>
                 </div>
               </li>
               <li className="flex items-start gap-3">
-                <Clock className="mt-0.5 h-5 w-5 shrink-0 text-gold" aria-hidden="true" />
-                <div>
-                  <p className="font-semibold text-cream">Horarios de atención</p>
-                  <p>Martes a Domingo · 12:00 a 15:30 y 20:00 a 00:30</p>
-                  <p className="text-xs text-muted">Lunes cerrado por descanso del equipo</p>
-                </div>
-              </li>
-              <li className="flex items-start gap-3">
-                <Phone className="mt-0.5 h-5 w-5 shrink-0 text-gold" aria-hidden="true" />
+                <Phone className="mt-0.5 h-5 w-5 shrink-0 text-ember-hover" aria-hidden="true" />
                 <div>
                   <p className="font-semibold text-cream">Teléfono</p>
-                  <p>+54 381 555-0194</p>
-                </div>
-              </li>
-              <li className="flex items-start gap-3">
-                <Mail className="mt-0.5 h-5 w-5 shrink-0 text-gold" aria-hidden="true" />
-                <div>
-                  <p className="font-semibold text-cream">Correo</p>
-                  <p>contacto@paracompartirydisfrutar.com</p>
+                  <a href="tel:+543815550194" className="transition hover:text-cream">
+                    +54 381 555-0194
+                  </a>
                 </div>
               </li>
             </ul>

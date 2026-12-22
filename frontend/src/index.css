@@ -50,3 +50,125 @@ body {
 .btn-outline-warm {
   @apply inline-flex items-center justify-center gap-2 rounded-lg border border-crimson bg-crimson/15 px-5 py-2.5 font-semibold text-red-200 transition hover:border-ember-hover hover:bg-ember hover:text-white focus-visible:ring-2 focus-visible:ring-ember-hover focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60;
 }
+
+.titulo-3d {
+  font-family: var(--font-display);
+  color: #f8fafc;
+  letter-spacing: -0.01em;
+  text-shadow:
+    0 1px 0 #fca5a5,
+    0 2px 0 #dc2626,
+    0 3px 0 #b91c1c,
+    0 4px 0 #991b1b,
+    0 5px 0 #7f1d1d,
+    0 6px 0 #450a0a,
+    0 10px 22px rgba(220, 38, 38, 0.45),
+    0 14px 28px rgba(0, 0, 0, 0.9);
+}
+
+.titulo-3d-acento {
+  color: #ef4444;
+  text-shadow:
+    0 1px 0 #fecaca,
+    0 2px 0 #dc2626,
+    0 3px 0 #991b1b,
+    0 4px 0 #7f1d1d,
+    0 5px 0 #450a0a,
+    0 10px 22px rgba(239, 68, 68, 0.55);
+}
+
+@keyframes chef-toss {
+  0%, 100% {
+    transform: rotate(0deg) translateY(0px);
+  }
+  35% {
+    transform: rotate(-8deg) translateY(-4px);
+  }
+  65% {
+    transform: rotate(4deg) translateY(1px);
+  }
+}
+
+@keyframes chef-hop {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes chef-steam {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.9);
+  }
+  45% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-14px) scale(1.12);
+  }
+}
+
+@keyframes chef-flame {
+  0%, 100% {
+    transform: scaleY(1) scaleX(1);
+    opacity: 0.95;
+  }
+  50% {
+    transform: scaleY(1.18) scaleX(0.92);
+    opacity: 1;
+  }
+}
+
+@keyframes chef-ingredient {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  40% {
+    transform: translateY(-16px) rotate(22deg);
+  }
+  70% {
+    transform: translateY(-4px) rotate(-10deg);
+  }
+}
+
+.anim-chef-toss {
+  transform-origin: 120px 148px;
+  animation: chef-toss 2.2s ease-in-out infinite;
+}
+
+.anim-chef-hop {
+  animation: chef-hop 2.2s ease-in-out infinite;
+}
+
+.anim-chef-steam-1 {
+  animation: chef-steam 2.4s ease-out infinite;
+}
+
+.anim-chef-steam-2 {
+  animation: chef-steam 2.4s ease-out 0.8s infinite;
+}
+
+.anim-chef-steam-3 {
+  animation: chef-steam 2.4s ease-out 1.5s infinite;
+}
+
+.anim-chef-flame {
+  transform-origin: 185px 170px;
+  animation: chef-flame 0.9s ease-in-out infinite;
+}
+
+.anim-chef-ing-1 {
+  animation: chef-ingredient 2.2s ease-in-out infinite;
+}
+
+.anim-chef-ing-2 {
+  animation: chef-ingredient 2.2s ease-in-out 0.2s infinite;
+}
+
+.anim-chef-ing-3 {
+  animation: chef-ingredient 2.2s ease-in-out 0.4s infinite;
+}

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import {
+  CalendarCheck,
   LogIn,
   LogOut,
   Menu,
@@ -55,7 +56,14 @@ const Navbar = () => {
 
         <div className="hidden items-center gap-1 md:flex">
           <NavLink to="/" end className={claseEnlace}>
+            Inicio
+          </NavLink>
+          <NavLink to="/carta" className={claseEnlace}>
             Carta
+          </NavLink>
+          <NavLink to="/reservas" className={claseEnlace}>
+            <CalendarCheck className="h-4 w-4" aria-hidden="true" />
+            <span>Reservas</span>
           </NavLink>
 
           {!esAdmin && (
@@ -77,9 +85,6 @@ const Navbar = () => {
             </NavLink>
           )}
 
-          <NavLink to="/nosotros" className={claseEnlace}>
-            Nosotros
-          </NavLink>
           <NavLink to="/contacto" className={claseEnlace}>
             Contacto
           </NavLink>
@@ -136,7 +141,14 @@ const Navbar = () => {
         <div className="border-t border-crimson/40 bg-card px-4 py-4 md:hidden">
           <div className="flex flex-col gap-1.5">
             <NavLink to="/" end onClick={cerrarMenu} className={claseEnlace}>
+              Inicio
+            </NavLink>
+            <NavLink to="/carta" onClick={cerrarMenu} className={claseEnlace}>
               Carta
+            </NavLink>
+            <NavLink to="/reservas" onClick={cerrarMenu} className={claseEnlace}>
+              <CalendarCheck className="h-4 w-4" aria-hidden="true" />
+              <span>Reservas</span>
             </NavLink>
 
             {!esAdmin && (
@@ -162,9 +174,6 @@ const Navbar = () => {
               </NavLink>
             )}
 
-            <NavLink to="/nosotros" onClick={cerrarMenu} className={claseEnlace}>
-              Nosotros
-            </NavLink>
             <NavLink to="/contacto" onClick={cerrarMenu} className={claseEnlace}>
               Contacto
             </NavLink>

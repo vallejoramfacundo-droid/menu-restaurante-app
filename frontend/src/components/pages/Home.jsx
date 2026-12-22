@@ -1,24 +1,23 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import Swal from "sweetalert2";
 import {
+  CalendarCheck,
+  CheckCircle2,
   RotateCcw,
-  ShoppingBag,
-  Sparkles,
   UtensilsCrossed,
+  X,
 } from "lucide-react";
 import { apiJson } from "../../helpers/apiClient";
 import { CARTA_FALLBACK } from "../../helpers/cartaFallback";
-import { SWAL_BISTRO, formatoMoneda } from "../../helpers/formato";
-import { useAuth } from "../../context/AuthContext";
+import { formatoMoneda } from "../../helpers/formato";
 import { usePedido } from "../../context/PedidoContext";
-import IconoBrujulaGastronomica from "../common/IconoBrujulaGastronomica";
+import Titulo3D from "../common/Titulo3D";
 import FiltrosCarta from "./home/FiltrosCarta";
-import PaginacionCarta from "./home/PaginacionCarta";
 import TarjetaPlato from "./home/TarjetaPlato";
+import ModalMercadoPago from "./home/ModalMercadoPago";
 
-const LIMITE_POR_PAGINA = 6;
-const DEBOUNCE_MS = 350;
+const LIMITE_CONSULTA = 100;
+const DEBOUNCE_MS = 300;
 const TIMEOUT_API_MS = 4500;
 const REINTENTO_FONDO_MS = 8000;
 const TIMEOUT_REINTENTO_MS = 25000;
@@ -39,7 +38,7 @@ const normalizarTexto = (texto = "") =>
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "");
 
-const aplicarFiltrosLocales = (
+const filtrarYOrdenar = (
   lista,
   { termino, categoria, etiqueta, soloDisponibles, orden },
 ) => {
@@ -84,23 +83,10 @@ const aplicarFiltrosLocales = (
   return ordenados;
 };
 
-const paginarLocalmente = (lista, filtros, paginaActual) => {
-  const filtrados = aplicarFiltrosLocales(lista, filtros);
-  const total = filtrados.length;
-  const paginas = Math.max(1, Math.ceil(total / LIMITE_POR_PAGINA));
-  const paginaSegura = Math.min(paginaActual, paginas);
-  const inicio = (paginaSegura - 1) * LIMITE_POR_PAGINA;
-  return {
-    items: filtrados.slice(inicio, inicio + LIMITE_POR_PAGINA),
-    total,
-    paginas,
-  };
-};
-
-const construirParamsMenus = ({ pagina, orden, termino, categoria, etiqueta, soloDisponibles }) => {
+const construirParamsMenus = ({ orden, termino, categoria, etiqueta, soloDisponibles }) => {
   const params = new URLSearchParams();
-  params.set("pagina", String(pagina));
-  params.set("limite", String(LIMITE_POR_PAGINA));
+  params.set("pagina", "1");
+  params.set("limite", String(LIMITE_CONSULTA));
   params.set("orden", orden);
   if (termino) params.set("termino", termino);
   if (categoria !== "Todas") params.set("categoria", categoria);
@@ -109,22 +95,8 @@ const construirParamsMenus = ({ pagina, orden, termino, categoria, etiqueta, sol
   return params;
 };
 
-const extraerRespuestaMenus = (data, filtros, paginaActual) => {
-  if (Array.isArray(data)) {
-    return paginarLocalmente(data, filtros, paginaActual);
-  }
-  const items = data.menus || data.items || data.docs || [];
-  const total = Number(data.total ?? data.totalDocs ?? items.length);
-  const paginas = Math.max(
-    1,
-    Number(data.totalPaginas ?? data.totalPages ?? Math.ceil(total / LIMITE_POR_PAGINA)),
-  );
-  return { items, total, paginas };
-};
-
 const Home = () => {
-  const { esAdmin } = useAuth();
-  const { seleccion, mesa, totalUnidades, costoTotal, agregarMenu, restarMenu } = usePedido();
+  const { mesa, agregarMenu } = usePedido();
 
   const [categorias, setCategorias] = useState(CATEGORIAS_INICIALES);
   const [busqueda, setBusqueda] = useState("");
@@ -133,22 +105,18 @@ const Home = () => {
   const [etiqueta, setEtiqueta] = useState("Todas");
   const [soloDisponibles, setSoloDisponibles] = useState(false);
   const [orden, setOrden] = useState("destacados");
-  const [pagina, setPagina] = useState(1);
 
   const [menus, setMenus] = useState([]);
-  const [sugerencias, setSugerencias] = useState(CARTA_FALLBACK);
-  const [totalRegistros, setTotalRegistros] = useState(0);
-  const [totalPaginas, setTotalPaginas] = useState(1);
   const [cargando, setCargando] = useState(true);
   const [usandoFallback, setUsandoFallback] = useState(false);
+  const [platoEnPago, setPlatoEnPago] = useState(null);
+  const [confirmacionPago, setConfirmacionPago] = useState(null);
 
-  const seccionCartaRef = useRef(null);
-  const sugerenciasLiveCargadasRef = useRef(false);
+  const bannerConfirmacionRef = useRef(null);
 
   useEffect(() => {
     const timer = setTimeout(() => {
       setTerminoDebounced(busqueda.trim());
-      setPagina(1);
     }, DEBOUNCE_MS);
     return () => clearTimeout(timer);
   }, [busqueda]);
@@ -197,20 +165,14 @@ const Home = () => {
       soloDisponibles;
 
     const aplicarFallbackLocal = () => {
-      const { items, total, paginas } = paginarLocalmente(
-        CARTA_FALLBACK,
-        filtrosActuales,
-        pagina,
-      );
-      setMenus(items);
-      setTotalRegistros(total);
-      setTotalPaginas(paginas);
+      const filtrados = filtrarYOrdenar(CARTA_FALLBACK, filtrosActuales);
+      setMenus(filtrados);
       setUsandoFallback(true);
     };
 
     const cargarMenus = async () => {
       setCargando(true);
-      const params = construirParamsMenus({ pagina, ...filtrosActuales });
+      const params = construirParamsMenus(filtrosActuales);
 
       try {
         const res = await apiJson(`/menus?${params.toString()}`, {
@@ -220,15 +182,15 @@ const Home = () => {
         const data = await res.json();
         if (!activo) return;
 
-        const { items, total, paginas } = extraerRespuestaMenus(data, filtrosActuales, pagina);
-        if (items.length === 0 && !hayFiltrosBusqueda) {
+        const listaBruta = Array.isArray(data) ? data : data.menus || data.items || data.docs || [];
+        const filtrados = filtrarYOrdenar(listaBruta, filtrosActuales);
+
+        if (filtrados.length === 0 && !hayFiltrosBusqueda) {
           aplicarFallbackLocal();
           return;
         }
 
-        setMenus(items);
-        setTotalRegistros(total);
-        setTotalPaginas(paginas);
+        setMenus(filtrados);
         setUsandoFallback(false);
       } catch {
         if (activo) aplicarFallbackLocal();
@@ -244,7 +206,7 @@ const Home = () => {
       clearTimeout(timeoutId);
       controller.abort();
     };
-  }, [pagina, orden, terminoDebounced, categoria, etiqueta, soloDisponibles]);
+  }, [orden, terminoDebounced, categoria, etiqueta, soloDisponibles]);
 
   useEffect(() => {
     if (!usandoFallback) return;
@@ -273,22 +235,21 @@ const Home = () => {
       const timeoutId = setTimeout(() => controller.abort(), TIMEOUT_REINTENTO_MS);
 
       try {
-        const params = construirParamsMenus({ pagina, ...filtrosActuales });
+        const params = construirParamsMenus(filtrosActuales);
         const res = await apiJson(`/menus?${params.toString()}`, {
           signal: controller.signal,
         });
-        if (!res.ok) throw new Error("Servidor aún iniciando");
+        if (!res.ok) throw new Error("Servidor iniciando");
         const data = await res.json();
         if (!activo) return;
 
-        const { items, total, paginas } = extraerRespuestaMenus(data, filtrosActuales, pagina);
-        if (items.length === 0 && !hayFiltrosBusqueda) {
+        const listaBruta = Array.isArray(data) ? data : data.menus || data.items || data.docs || [];
+        const filtrados = filtrarYOrdenar(listaBruta, filtrosActuales);
+        if (filtrados.length === 0 && !hayFiltrosBusqueda) {
           throw new Error("Carta vacía temporalmente");
         }
 
-        setMenus(items);
-        setTotalRegistros(total);
-        setTotalPaginas(paginas);
+        setMenus(filtrados);
         setUsandoFallback(false);
       } catch {
         if (activo && intentos < MAX_REINTENTOS_FONDO) {
@@ -305,54 +266,18 @@ const Home = () => {
       clearTimeout(timerId);
       controller?.abort();
     };
-  }, [usandoFallback, pagina, orden, terminoDebounced, categoria, etiqueta, soloDisponibles]);
+  }, [usandoFallback, orden, terminoDebounced, categoria, etiqueta, soloDisponibles]);
 
-  useEffect(() => {
-    if (cargando || menus.length > 0 || sugerenciasLiveCargadasRef.current) return;
-    let activo = true;
-
-    const cargarSugerencias = async () => {
-      try {
-        const res = await apiJson("/menus?soloDisponibles=true&orden=destacados&limite=18");
-        if (!res.ok) return;
-        const data = await res.json();
-        if (!activo) return;
-        const lista = Array.isArray(data)
-          ? data.filter((m) => m.estado === "disponible")
-          : data.menus || data.items || data.docs || [];
-        if (lista.length > 0) {
-          sugerenciasLiveCargadasRef.current = true;
-          setSugerencias(lista);
-        }
-      } catch {
-        // Conserva silenciosamente las sugerencias locales de CARTA_FALLBACK
-      }
-    };
-
-    cargarSugerencias();
-    return () => {
-      activo = false;
-    };
-  }, [cargando, menus.length]);
-
-  const sugerenciasVisibles = useMemo(() => {
-    if (sugerencias.length === 0) return [];
-    const ordenadas = [...sugerencias].sort((a, b) => {
-      const catA = categoria !== "Todas" && a.categoria === categoria ? 0 : 1;
-      const catB = categoria !== "Todas" && b.categoria === categoria ? 0 : 1;
-      if (catA !== catB) return catA - catB;
-      const chefA = (a.etiquetas || []).includes("Recomendado del Chef") ? 0 : 1;
-      const chefB = (b.etiquetas || []).includes("Recomendado del Chef") ? 0 : 1;
-      if (chefA !== chefB) return chefA - chefB;
-      return (b.vecesPedido || 0) - (a.vecesPedido || 0);
+  const seccionesPorCategoria = useMemo(() => {
+    const mapa = new Map();
+    categorias.forEach((cat) => mapa.set(cat, []));
+    menus.forEach((menu) => {
+      const cat = menu.categoria || "Otros";
+      if (!mapa.has(cat)) mapa.set(cat, []);
+      mapa.get(cat).push(menu);
     });
-    return ordenadas.slice(0, LIMITE_POR_PAGINA);
-  }, [sugerencias, categoria]);
-
-  const cantidadesPorId = useMemo(
-    () => new Map(seleccion.map((item) => [item._id, item.cantidad])),
-    [seleccion],
-  );
+    return [...mapa.entries()].filter(([, lista]) => lista.length > 0);
+  }, [menus, categorias]);
 
   const hayFiltrosActivos =
     Boolean(busqueda.trim()) ||
@@ -370,223 +295,206 @@ const Home = () => {
     setEtiqueta("Todas");
     setSoloDisponibles(false);
     setOrden("destacados");
-    setPagina(1);
   }, []);
 
-  const manejarCambioCategoria = (nueva) => {
-    setCategoria(nueva);
-    setPagina(1);
-  };
-
-  const manejarCambioEtiqueta = (nueva) => {
-    setEtiqueta(nueva);
-    setPagina(1);
-  };
-
-  const manejarCambioDisponibles = (valor) => {
-    setSoloDisponibles(valor);
-    setPagina(1);
-  };
-
-  const manejarCambioOrden = (nuevoOrden) => {
-    setOrden(nuevoOrden);
-    setPagina(1);
-  };
-
-  const manejarCambioPagina = (nuevaPagina) => {
-    if (nuevaPagina < 1 || nuevaPagina > totalPaginas) return;
-    setPagina(nuevaPagina);
-    seccionCartaRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-  };
-
-  const manejarAgregar = (menu) => {
-    const resultado = agregarMenu(menu);
-    if (!resultado.ok) {
-      Swal.fire({
-        icon: "info",
-        title: "No se pudo agregar",
-        text: resultado.mensaje,
-        ...SWAL_BISTRO,
+  const manejarConfirmarPago = useCallback(
+    ({ menu, cantidad, total, mesa: mesaPago }) => {
+      for (let i = 0; i < cantidad; i += 1) {
+        agregarMenu(menu);
+      }
+      setPlatoEnPago(null);
+      setConfirmacionPago({
+        plato: menu.nombre,
+        cantidad,
+        total,
+        mesa: mesaPago,
       });
-    }
-  };
+      setTimeout(() => {
+        bannerConfirmacionRef.current?.scrollIntoView({
+          behavior: "smooth",
+          block: "center",
+        });
+      }, 60);
+    },
+    [agregarMenu],
+  );
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8 sm:py-12 space-y-8">
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.2em] text-gold">
-            <IconoBrujulaGastronomica className="h-5 w-5 shrink-0 text-ember-hover" />
-            Para compartir y disfrutar
-          </p>
-          <h1 className="mt-1 font-display text-3xl font-bold text-cream sm:text-4xl">
-            Nuestra Carta
-          </h1>
-          <p className="mt-2 max-w-2xl text-sm text-muted">
-            Explorá nuestros platos a la leña, pastas caseras, ensaladas y postres. Filtrá por
-            categoría, etiquetas dietarias o disponibilidad y armá tu pedido al instante.
+    <div className="mx-auto max-w-6xl space-y-8 px-4 py-8 sm:py-10">
+      <header className="flex flex-col gap-5 border-b border-crimson/35 pb-6 lg:flex-row lg:items-end lg:justify-between">
+        <div className="space-y-2.5">
+          <Titulo3D tamano="lg" />
+          <p className="max-w-2xl text-sm text-muted">
+            Carta organizada estrictamente por sección y etiqueta. Elegí tu plato favorito y
+            presioná <strong className="text-cream">Pedir</strong> para pagar rápido con QR de
+            Mercado Pago.
           </p>
         </div>
 
-        {!esAdmin && totalUnidades > 0 && (
-          <Link
-            to="/pedidos"
-            className="btn-ember shrink-0 self-start sm:self-end"
-          >
-            <ShoppingBag className="h-4 w-4" aria-hidden="true" />
-            <span>
-              Ver pedido ({totalUnidades}) · {formatoMoneda(costoTotal)}
-              {mesa ? ` · Mesa ${mesa}` : ""}
-            </span>
-          </Link>
-        )}
+        <Link to="/reservas" className="btn-outline-warm shrink-0 self-start lg:self-end text-sm">
+          <CalendarCheck className="h-4 w-4" aria-hidden="true" />
+          Reservas de mesas
+        </Link>
       </header>
+
+      {confirmacionPago && (
+        <div
+          ref={bannerConfirmacionRef}
+          role="status"
+          aria-live="polite"
+          className="flex flex-col items-start justify-between gap-4 rounded-2xl border-2 border-emerald-500/60 bg-emerald-950/50 p-5 shadow-lg shadow-emerald-950/50 sm:flex-row sm:items-center"
+        >
+          <div className="flex items-start gap-3.5">
+            <CheckCircle2
+              className="mt-0.5 h-7 w-7 shrink-0 text-emerald-400"
+              aria-hidden="true"
+            />
+            <div>
+              <p className="font-display text-xl font-bold text-white sm:text-2xl">
+                Ya pediste, muchas gracias por su pedido
+              </p>
+              <p className="mt-1 text-sm text-emerald-200">
+                {confirmacionPago.cantidad}× <strong>{confirmacionPago.plato}</strong> ·{" "}
+                {formatoMoneda(confirmacionPago.total)} · Mesa {confirmacionPago.mesa} (Pago
+                confirmado vía Mercado Pago)
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setConfirmacionPago(null)}
+            aria-label="Cerrar confirmación de pedido"
+            className="inline-flex items-center gap-1 rounded-lg border border-emerald-400/40 px-3 py-1.5 text-xs font-semibold text-emerald-100 transition hover:bg-emerald-500/20 cursor-pointer"
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+            Cerrar
+          </button>
+        </div>
+      )}
 
       <FiltrosCarta
         busqueda={busqueda}
         onBusquedaChange={setBusqueda}
         categorias={categorias}
         categoriaActiva={categoria}
-        onCategoriaChange={manejarCambioCategoria}
+        onCategoriaChange={setCategoria}
         etiquetaActiva={etiqueta}
-        onEtiquetaChange={manejarCambioEtiqueta}
+        onEtiquetaChange={setEtiqueta}
         soloDisponibles={soloDisponibles}
-        onSoloDisponiblesChange={manejarCambioDisponibles}
+        onSoloDisponiblesChange={setSoloDisponibles}
         orden={orden}
-        onOrdenChange={manejarCambioOrden}
+        onOrdenChange={setOrden}
         hayFiltrosActivos={hayFiltrosActivos}
         onLimpiarFiltros={limpiarFiltros}
         buscandoDebounce={buscandoDebounce}
       />
 
-      <section ref={seccionCartaRef} aria-label="Listado de platos">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
-          <p>
-            {cargando
-              ? "Consultando carta..."
-              : menus.length === 0
-                ? `Mostrando ${sugerenciasVisibles.length} platos recomendados de nuestra carta`
-                : `${totalRegistros} ${totalRegistros === 1 ? "plato encontrado" : "platos encontrados"}`}
-          </p>
-          {totalPaginas > 1 && !cargando && menus.length > 0 && (
-            <p>
-              Página <span className="font-semibold text-cream">{pagina}</span> de{" "}
-              <span className="font-semibold text-cream">{totalPaginas}</span>
-            </p>
-          )}
-        </div>
-
+      <section aria-label="Carta organizada por sección">
         {cargando ? (
           <div
             role="status"
-            aria-label="Cargando platos de la carta"
+            aria-label="Cargando carta"
             className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3"
           >
-            {Array.from({ length: LIMITE_POR_PAGINA }).map((_, idx) => (
-              <div
-                key={idx}
-                className="bistro-card animate-pulse overflow-hidden p-0"
-              >
+            {Array.from({ length: 6 }).map((_, idx) => (
+              <div key={idx} className="bistro-card animate-pulse overflow-hidden p-0">
                 <div className="h-48 bg-input" />
                 <div className="space-y-3 p-5">
-                  <div className="h-3 w-20 rounded bg-input" />
                   <div className="h-5 w-3/4 rounded bg-input" />
                   <div className="h-10 rounded bg-input" />
-                  <div className="flex items-center justify-between pt-2">
-                    <div className="h-6 w-24 rounded bg-input" />
-                    <div className="h-9 w-24 rounded-lg bg-input" />
-                  </div>
                 </div>
               </div>
             ))}
           </div>
         ) : menus.length === 0 ? (
-          <div className="space-y-6">
-            <div className="bistro-card flex flex-col items-start justify-between gap-4 border-crimson/60 bg-crimson/15 p-5 sm:flex-row sm:items-center sm:p-6">
-              <div className="flex items-start gap-3.5">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-crimson/60 bg-espresso/80 text-ember-hover">
-                  <UtensilsCrossed className="h-5 w-5" aria-hidden="true" />
-                </span>
-                <div>
-                  <h2 className="font-display text-lg font-bold text-cream sm:text-xl">
-                    No encontramos coincidencias exactas con esos filtros
-                  </h2>
-                  <p className="mt-1 text-sm text-muted">
-                    Probá limpiar o ajustar tu búsqueda. Mientras tanto, abajo te mostramos platos
-                    disponibles y recomendados de nuestra carta.
-                  </p>
-                </div>
+          <div className="bistro-card flex flex-col items-start justify-between gap-4 border-crimson/60 bg-crimson/15 p-6 sm:flex-row sm:items-center">
+            <div className="flex items-start gap-3.5">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-crimson/60 bg-espresso/80 text-ember-hover">
+                <UtensilsCrossed className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <div>
+                <h2 className="font-display text-lg font-bold text-cream sm:text-xl">
+                  No hay platos en esta combinación exacta
+                </h2>
+                <p className="mt-1 text-sm text-muted">
+                  No mezclamos platos de otras categorías para mantener la carta ordenada. Probá
+                  limpiar los filtros para ver todas las secciones.
+                </p>
               </div>
-              {hayFiltrosActivos && (
-                <button
-                  type="button"
-                  onClick={limpiarFiltros}
-                  className="btn-ember shrink-0 px-4 py-2 text-sm cursor-pointer"
-                >
-                  <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                  Limpiar filtros
-                </button>
-              )}
+            </div>
+            {hayFiltrosActivos && (
+              <button
+                type="button"
+                onClick={limpiarFiltros}
+                className="btn-ember shrink-0 px-4 py-2 text-sm cursor-pointer"
+              >
+                <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                Limpiar filtros
+              </button>
+            )}
+          </div>
+        ) : etiqueta !== "Todas" && categoria === "Todas" ? (
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-crimson/40 pb-3">
+              <h2 className="font-display text-2xl font-bold text-cream">
+                Selección · {etiqueta}
+              </h2>
+              <span className="rounded-full border border-crimson/65 bg-crimson/20 px-3 py-1 text-xs font-semibold text-red-200">
+                {menus.length} {menus.length === 1 ? "plato" : "platos"}
+              </span>
             </div>
 
-            {sugerenciasVisibles.length > 0 && (
-              <div className="space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="inline-flex items-center gap-2 font-display text-xl font-bold text-cream">
-                    <Sparkles className="h-5 w-5 text-ember-hover" aria-hidden="true" />
-                    Platos disponibles y recomendados
-                  </h3>
-                  <span className="rounded-full border border-crimson/60 bg-crimson/20 px-3 py-1 text-xs font-medium text-red-200">
-                    Sugerencias de la carta
+            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              {menus.map((menu) => (
+                <TarjetaPlato
+                  key={menu._id ?? menu.id}
+                  menu={menu}
+                  onPedir={setPlatoEnPago}
+                />
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-12">
+            {seccionesPorCategoria.map(([nombreCategoria, listaPlatos]) => (
+              <div key={nombreCategoria} className="space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-crimson/40 pb-3">
+                  <h2 className="font-display text-2xl font-bold text-cream sm:text-3xl">
+                    {nombreCategoria}
+                    {etiqueta !== "Todas" && (
+                      <span className="ml-2 text-base font-medium text-ember-hover">
+                        · {etiqueta}
+                      </span>
+                    )}
+                  </h2>
+                  <span className="rounded-full border border-crimson/65 bg-crimson/20 px-3 py-1 text-xs font-semibold text-red-200">
+                    {listaPlatos.length} {listaPlatos.length === 1 ? "plato" : "platos"}
                   </span>
                 </div>
 
                 <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                  {sugerenciasVisibles.map((menu) => {
-                    const idMenu = menu._id ?? menu.id;
-                    return (
-                      <TarjetaPlato
-                        key={idMenu}
-                        menu={menu}
-                        cantidadEnPedido={cantidadesPorId.get(idMenu) || 0}
-                        esAdmin={esAdmin}
-                        onAgregar={manejarAgregar}
-                        onRestar={restarMenu}
-                      />
-                    );
-                  })}
+                  {listaPlatos.map((menu) => (
+                    <TarjetaPlato
+                      key={menu._id ?? menu.id}
+                      menu={menu}
+                      onPedir={setPlatoEnPago}
+                    />
+                  ))}
                 </div>
               </div>
-            )}
+            ))}
           </div>
-        ) : (
-          <>
-            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {menus.map((menu) => {
-                const idMenu = menu._id ?? menu.id;
-                return (
-                  <TarjetaPlato
-                    key={idMenu}
-                    menu={menu}
-                    cantidadEnPedido={cantidadesPorId.get(idMenu) || 0}
-                    esAdmin={esAdmin}
-                    onAgregar={manejarAgregar}
-                    onRestar={restarMenu}
-                  />
-                );
-              })}
-            </div>
-
-            <PaginacionCarta
-              pagina={pagina}
-              totalPaginas={totalPaginas}
-              totalRegistros={totalRegistros}
-              limite={LIMITE_POR_PAGINA}
-              onCambiarPagina={manejarCambioPagina}
-            />
-          </>
         )}
       </section>
+
+      {platoEnPago && (
+        <ModalMercadoPago
+          menu={platoEnPago}
+          mesaInicial={mesa}
+          onCerrar={() => setPlatoEnPago(null)}
+          onConfirmarPago={manejarConfirmarPago}
+        />
+      )}
     </div>
   );
 };

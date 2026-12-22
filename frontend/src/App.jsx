@@ -9,6 +9,8 @@ import Login from "./components/pages/Login";
 import Registro from "./components/pages/Registro";
 import Verificar from "./components/pages/Verificar";
 import Home from "./components/pages/Home";
+import Portada from "./components/pages/Portada";
+import Reservas from "./components/pages/Reservas";
 import Pedidos from "./components/pages/Pedidos";
 import Cuenta from "./components/pages/Cuenta";
 import Nosotros from "./components/pages/Nosotros";
@@ -39,7 +41,9 @@ const Rutas = () => {
       <Navbar />
       <main className="flex-1">
         <Routes>
-          <Route path="/" element={<Home />} />
+          <Route path="/" element={<Portada />} />
+          <Route path="/carta" element={<Home />} />
+          <Route path="/reservas" element={<Reservas />} />
           <Route path="/login" element={<Login />} />
           <Route path="/registro" element={<Registro />} />
           <Route path="/verificar" element={<Verificar />} />

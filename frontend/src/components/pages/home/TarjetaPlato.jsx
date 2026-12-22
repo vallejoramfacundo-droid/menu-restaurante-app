@@ -1,8 +1,7 @@
-import { Minus, Plus } from "lucide-react";
+import { QrCode } from "lucide-react";
 import { FALLBACK_PLATO, formatoMoneda } from "../../../helpers/formato";
 
-const TarjetaPlato = ({ menu, cantidadEnPedido, esAdmin, onAgregar, onRestar }) => {
-  const idMenu = menu._id ?? menu.id;
+const TarjetaPlato = ({ menu, onPedir }) => {
   const disponible = menu.estado === "disponible";
 
   return (
@@ -34,7 +33,7 @@ const TarjetaPlato = ({ menu, cantidadEnPedido, esAdmin, onAgregar, onRestar }) 
 
       <div className="flex flex-1 flex-col gap-3 p-5">
         <div>
-          <h2 className="font-display text-xl font-bold text-cream">{menu.nombre}</h2>
+          <h3 className="font-display text-xl font-bold text-cream">{menu.nombre}</h3>
           <p className="mt-1.5 line-clamp-3 text-sm text-muted">{menu.detalle}</p>
         </div>
 
@@ -56,44 +55,15 @@ const TarjetaPlato = ({ menu, cantidadEnPedido, esAdmin, onAgregar, onRestar }) 
             {formatoMoneda(menu.precio)}
           </p>
 
-          {!esAdmin &&
-            (cantidadEnPedido > 0 ? (
-              <div className="inline-flex items-center gap-2 rounded-lg border border-white/15 bg-input px-2 py-1">
-                <button
-                  type="button"
-                  onClick={() => onRestar(idMenu)}
-                  aria-label={`Quitar una unidad de ${menu.nombre}`}
-                  className="flex h-7 w-7 items-center justify-center rounded-md text-cream transition hover:bg-crimson/35 hover:text-red-200 cursor-pointer"
-                >
-                  <Minus className="h-4 w-4" aria-hidden="true" />
-                </button>
-                <span
-                  className="min-w-6 text-center text-sm font-semibold text-cream"
-                  aria-live="polite"
-                >
-                  {cantidadEnPedido}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => onAgregar(menu)}
-                  disabled={!disponible}
-                  aria-label={`Sumar una unidad de ${menu.nombre}`}
-                  className="flex h-7 w-7 items-center justify-center rounded-md text-cream transition hover:bg-crimson/35 hover:text-red-200 disabled:opacity-40 cursor-pointer"
-                >
-                  <Plus className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                disabled={!disponible}
-                onClick={() => onAgregar(menu)}
-                className="btn-ember px-4 py-2 text-sm"
-              >
-                <Plus className="h-4 w-4" aria-hidden="true" />
-                Agregar
-              </button>
-            ))}
+          <button
+            type="button"
+            disabled={!disponible}
+            onClick={() => onPedir(menu)}
+            className="btn-ember px-4 py-2 text-sm cursor-pointer"
+          >
+            <QrCode className="h-4 w-4" aria-hidden="true" />
+            Pedir
+          </button>
         </div>
       </div>
     </article>
