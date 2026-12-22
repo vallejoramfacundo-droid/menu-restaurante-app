@@ -1,71 +1,103 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, ChefHat, Flame, Sparkles } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import Titulo3D from "../common/Titulo3D";
-import { EscenaChefFotografica } from "../common/FondoChefCinematico";
+import { FALLBACK_PLATO } from "../../helpers/formato";
 
-const Portada = () => (
-  <section className="relative mx-auto flex max-w-5xl flex-col items-center px-4 py-10 sm:py-14">
-    {/* Fondo oscuro cinematográfico a pantalla completa con /chef-cocinando.mp4 o /chef-hero.jpg + Ken Burns + fuego */}
-    <EscenaChefFotografica pantallaCompleta />
+const DIAPOSITIVAS = [
+  "https://www.themealdb.com/images/media/meals/pkopc31683207947.jpg",
+  "https://www.themealdb.com/images/media/meals/dk70uv1784670127.jpg",
+  "https://www.themealdb.com/images/media/meals/ustsqw1468250014.jpg",
+  "https://www.themealdb.com/images/media/meals/tytyxu1515363282.jpg",
+  "https://www.themealdb.com/images/media/meals/wvqpwt1468339226.jpg",
+  "https://www.themealdb.com/images/media/meals/bc8v651619789840.jpg",
+  "https://www.themealdb.com/images/media/meals/xrysxr1483568462.jpg",
+  "https://www.thecocktaildb.com/images/media/drink/07iep51598719977.jpg",
+];
 
-    <div className="bistro-card relative z-10 w-full overflow-hidden border-crimson/60 bg-espresso/72 p-6 text-center backdrop-blur-xs sm:p-10 md:p-12">
+const INTERVALO_MS = 3500;
+
+const Portada = () => {
+  const [indice, setIndice] = useState(0);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setIndice((prev) => (prev + 1) % DIAPOSITIVAS.length);
+    }, INTERVALO_MS);
+    return () => clearInterval(timer);
+  }, []);
+
+  return (
+    <section
+      aria-label="Portada Para compartir y disfrutar"
+      className="relative flex min-h-[calc(100vh-65px)] w-full items-center justify-center overflow-hidden bg-espresso"
+    >
+      {/* Carrusel único a pantalla completa con desplazamiento horizontal suave */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -top-24 left-1/2 h-56 w-96 -translate-x-1/2 rounded-full bg-ember/20 blur-3xl"
+        className="absolute inset-0 flex h-full w-full transition-transform duration-1000 ease-in-out"
+        style={{ transform: `translate3d(-${indice * 100}%, 0, 0)` }}
+      >
+        {DIAPOSITIVAS.map((src, idx) => (
+          <div key={src} className="h-full w-full shrink-0">
+            <img
+              src={src}
+              alt=""
+              loading={idx === 0 ? "eager" : "lazy"}
+              onError={(e) => {
+                e.currentTarget.onerror = null;
+                e.currentTarget.src = FALLBACK_PLATO;
+              }}
+              className="h-full w-full object-cover object-center"
+            />
+          </div>
+        ))}
+      </div>
+
+      {/* Oscurecido suave para garantizar legibilidad del título */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/55 via-black/45 to-black/70"
       />
 
-      <div className="relative z-10 flex flex-col items-center gap-7">
-        <div className="space-y-3">
-          <p className="inline-flex items-center gap-2 rounded-full border border-crimson/60 bg-crimson/20 px-4 py-1 text-xs font-semibold uppercase tracking-[0.22em] text-red-200">
-            <Sparkles className="h-3.5 w-3.5 text-ember-hover" aria-hidden="true" />
-            Restaurante &amp; Cocina de Autor
-          </p>
+      {/* Contenido centrado sobre el carrusel */}
+      <div className="relative z-10 mx-auto flex max-w-4xl flex-col items-center gap-8 px-6 text-center">
+        <Titulo3D tamano="xl" centrado />
 
-          <Titulo3D tamano="xl" centrado />
-        </div>
-
-        {/* Fotografía real del chef cocinando con llamas vivas, chispas, vapor y Ken Burns suave */}
-        <EscenaChefFotografica />
-
-        <div className="max-w-2xl space-y-3 rounded-2xl border border-crimson/40 bg-card/85 p-5 sm:p-6">
-          <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-ember-hover">
-            <ChefHat className="h-4 w-4" aria-hidden="true" />
-            Nuestro Chef en Cocina
-          </p>
-          <h2 className="font-display text-2xl font-bold text-cream">
-            Fuego vivo, sabores del mundo y cocina casera al momento
-          </h2>
-          <p className="text-sm leading-relaxed text-muted sm:text-base">
-            Nuestro equipo prepara cada plato al instante combinando brasas a la leña,
-            especialidades picantes internacionales, ensaladas frescas de estación, pastas
-            artesanales, postres caseros y bebidas naturales para compartir en la mesa.
-          </p>
-          <div className="flex flex-wrap items-center justify-center gap-2 pt-1 text-xs text-red-200">
-            <span className="inline-flex items-center gap-1 rounded-full border border-crimson/60 bg-crimson/20 px-3 py-1">
-              <Flame className="h-3.5 w-3.5 text-ember-hover" aria-hidden="true" />
-              Cocción al momento
-            </span>
-            <span className="rounded-full border border-crimson/60 bg-crimson/20 px-3 py-1">
-              Carta organizada por sección
-            </span>
-            <span className="rounded-full border border-crimson/60 bg-crimson/20 px-3 py-1">
-              Pago rápido con QR Mercado Pago
-            </span>
-          </div>
-        </div>
-
-        <div className="flex items-center justify-center pt-1">
-          <Link
-            to="/carta"
-            className="btn-ember px-8 py-3.5 text-base shadow-lg shadow-crimson/50"
-          >
-            Siguiente
-            <ArrowRight className="h-5 w-5" aria-hidden="true" />
-          </Link>
-        </div>
+        <Link
+          to="/carta"
+          className="btn-ember px-9 py-3.5 text-base shadow-xl shadow-black/60"
+        >
+          Siguiente
+          <ArrowRight className="h-5 w-5" aria-hidden="true" />
+        </Link>
       </div>
-    </div>
-  </section>
-);
+
+      {/* Indicadores discretos de diapositiva */}
+      <div
+        role="tablist"
+        aria-label="Diapositivas de portada"
+        className="absolute bottom-6 left-1/2 z-10 flex -translate-x-1/2 items-center gap-2"
+      >
+        {DIAPOSITIVAS.map((src, idx) => {
+          const activa = idx === indice;
+          return (
+            <button
+              key={src}
+              type="button"
+              role="tab"
+              aria-selected={activa}
+              aria-label={`Ver imagen ${idx + 1}`}
+              onClick={() => setIndice(idx)}
+              className={`h-2 rounded-full transition-all duration-300 cursor-pointer ${
+                activa ? "w-7 bg-ember-hover" : "w-2 bg-white/45 hover:bg-white/75"
+              }`}
+            />
+          );
+        })}
+      </div>
+    </section>
+  );
+};
 
 export default Portada;
