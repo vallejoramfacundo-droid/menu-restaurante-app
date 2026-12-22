@@ -3,6 +3,7 @@ import { useForm, useWatch } from "react-hook-form";
 import { Link, useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
 import { Eye, EyeOff, Loader2, UserPlus } from "lucide-react";
+import { useAuth } from "../../context/AuthContext";
 import { registrarUsuarioAPI } from "../../helpers/usuariosApi";
 import { MENSAJE_PASSWORD, REGEX_EMAIL, REGEX_PASSWORD } from "../../helpers/validaciones";
 import { SWAL_BISTRO } from "../../helpers/formato";
@@ -10,6 +11,7 @@ import ChecklistPassword from "../common/ChecklistPassword";
 import IconoBrujulaGastronomica from "../common/IconoBrujulaGastronomica";
 
 const Registro = () => {
+  const { setUsuarioLogueado } = useAuth();
   const navigate = useNavigate();
   const [verPass, setVerPass] = useState(false);
   const [verConfirmar, setVerConfirmar] = useState(false);
@@ -43,19 +45,20 @@ const Registro = () => {
       const body = await res.json().catch(() => ({}));
 
       if (res.ok) {
+        if (body.usuario) {
+          setUsuarioLogueado(body.usuario);
+        }
         await Swal.fire({
           icon: "success",
           title: "¡Cuenta creada!",
           text:
             body.mensaje ||
-            "Te enviamos un código de 6 dígitos a tu correo para verificar tu cuenta.",
-          confirmButtonText: "Verificar cuenta",
+            "Ya podés entrar a Para compartir y disfrutar con tu contraseña.",
+          timer: 1400,
+          showConfirmButton: false,
           ...SWAL_BISTRO,
         });
-        navigate("/verificar", {
-          replace: true,
-          state: { email, recienRegistrado: true },
-        });
+        navigate("/carta", { replace: true });
         return;
       }
 
@@ -165,8 +168,8 @@ const Registro = () => {
                 id="registro-password"
                 type={verPass ? "text" : "password"}
                 autoComplete="new-password"
-                maxLength={18}
-                placeholder="Ej: Mesa2026!"
+                maxLength={60}
+                placeholder="Elegí tu contraseña (mín. 4 caracteres)"
                 aria-describedby="pista-password-registro"
                 className="bistro-input pr-10"
                 {...register("password", {
@@ -187,8 +190,7 @@ const Registro = () => {
               </button>
             </div>
             <p id="pista-password-registro" className="mt-1.5 text-xs text-muted">
-              Usá entre <strong className="text-cream">8 y 18 caracteres</strong> con mayúscula,
-              minúscula, número y símbolo (ej: <code className="text-red-200">Mesa2026!</code>).
+              Elegí la contraseña que quieras (mínimo <strong className="text-cream">4 caracteres</strong>, sin símbolos obligatorios).
             </p>
             {errors.password && (
               <p className="mt-1 text-xs text-rose-400">{errors.password.message}</p>
@@ -208,7 +210,7 @@ const Registro = () => {
                 id="registro-confirmar"
                 type={verConfirmar ? "text" : "password"}
                 autoComplete="new-password"
-                maxLength={18}
+                maxLength={60}
                 placeholder="Repetí tu contraseña"
                 className="bistro-input pr-10"
                 {...register("confirmarPassword", {

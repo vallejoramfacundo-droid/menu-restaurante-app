@@ -1,7 +1,7 @@
 import { apiJson } from "./apiClient";
 
 export const registrarUsuarioAPI = (datos) =>
-  apiJson("/usuarios/registro", { method: "POST", body: datos });
+  apiJson("/usuarios/registro", { method: "POST", body: datos, auth: true });
 
 export const verificarCuentaAPI = (email, codigo) =>
   apiJson("/usuarios/verificar", { method: "POST", body: { email, codigo } });

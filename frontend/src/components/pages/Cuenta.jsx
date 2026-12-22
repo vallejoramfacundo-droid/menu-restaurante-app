@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { actualizarPerfilAPI } from "../../helpers/usuariosApi";
-import { REGEX_PASSWORD } from "../../helpers/validaciones";
+import { MENSAJE_PASSWORD, REGEX_PASSWORD } from "../../helpers/validaciones";
 import { SWAL_BISTRO } from "../../helpers/formato";
 import ChecklistPassword from "../common/ChecklistPassword";
 
@@ -229,14 +229,14 @@ const Cuenta = () => {
                   <input
                     id="cuenta-password"
                     type={verPass ? "text" : "password"}
-                    maxLength={18}
+                    maxLength={60}
                     placeholder="Dejar vacío para mantener la actual"
                     className="bistro-input pr-10"
                     {...register("password", {
                       validate: (valor) =>
                         !valor ||
                         REGEX_PASSWORD.test(valor) ||
-                        "Debe tener 8-18 caracteres, mayúscula, minúscula, número y símbolo",
+                        MENSAJE_PASSWORD,
                     })}
                   />
                   <button
@@ -266,7 +266,7 @@ const Cuenta = () => {
                     <input
                       id="cuenta-confirmar"
                       type={verConfirmar ? "text" : "password"}
-                      maxLength={18}
+                      maxLength={60}
                       placeholder="Repetí la nueva contraseña"
                       className="bistro-input pr-10"
                       {...register("confirmarPassword", {

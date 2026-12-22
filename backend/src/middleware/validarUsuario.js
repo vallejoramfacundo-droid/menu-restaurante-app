@@ -23,7 +23,7 @@ export const reglasActualizarPerfil = [
     .isLength({ min: 3, max: 100 }).withMessage("El nombre debe tener entre 3 y 100 caracteres"),
   body("password")
     .optional({ values: "falsy" })
-    .matches(REGEX_PASSWORD).withMessage("La nueva contraseña debe tener 8-18 caracteres, mayúscula, minúscula, número y símbolo"),
+    .isLength({ min: 4, max: 60 }).withMessage("La nueva contraseña debe tener entre 4 y 60 caracteres"),
   resultadoValidacion,
 ];
 

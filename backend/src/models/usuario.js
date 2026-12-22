@@ -26,10 +26,8 @@ const usuarioSchema = new Schema(
       required: true,
       trim: true,
       validate: {
-        validator: (valor) =>
-          /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[\W_]).{8,18}$/.test(valor),
-        message:
-          "La contraseña debe tener 8-18 caracteres, mayúscula, minúscula, número y símbolo",
+        validator: (valor) => typeof valor === "string" && valor.length >= 4 && valor.length <= 60,
+        message: "La contraseña debe tener entre 4 y 60 caracteres",
       },
     },
     estado: {

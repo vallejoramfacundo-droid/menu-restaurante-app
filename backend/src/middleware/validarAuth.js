@@ -1,7 +1,7 @@
 import { body } from "express-validator";
 import resultadoValidacion from "./resultadoValidacion.js";
 
-export const REGEX_PASSWORD = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[\W_]).{8,18}$/;
+export const REGEX_PASSWORD = /^.{4,60}$/;
 
 const reglaEmail = () =>
   body("email")
@@ -17,8 +17,9 @@ export const reglasBaseRegistro = [
     .isLength({ min: 3, max: 100 }).withMessage("El nombre debe tener entre 3 y 100 caracteres"),
   reglaEmail(),
   body("password")
+    .isString().withMessage("La contraseña es obligatoria")
     .notEmpty().withMessage("La contraseña es obligatoria")
-    .matches(REGEX_PASSWORD).withMessage("La contraseña debe tener 8-18 caracteres, mayúscula, minúscula, número y símbolo"),
+    .isLength({ min: 4, max: 60 }).withMessage("La contraseña debe tener entre 4 y 60 caracteres"),
 ];
 
 export const reglasRegistro = [...reglasBaseRegistro, resultadoValidacion];

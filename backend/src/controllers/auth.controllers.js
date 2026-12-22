@@ -15,20 +15,25 @@ export const registrarUsuario = async (req, res) => {
     if (await Usuario.findOne({ email })) {
       return res.status(409).json({ mensaje: "El email ya está registrado" });
     }
-    const { codigo, expira } = generarCodigo();
     const u = await Usuario.create({
-      nombre, email, password, rol: "cliente", estado: "activo",
-      verificationCode: codigo, verificationExpires: expira,
+      nombre,
+      email,
+      password,
+      rol: "cliente",
+      estado: "activo",
+      isVerified: true,
     });
-    const mail = await enviarCorreo({
-      to: u.email,
-      subject: "¡Bienvenido a Para compartir y disfrutar! Verifica tu cuenta",
-      html: templateVerificacion({ nombre: u.nombre, codigo }),
-    });
-    if (mail?.skipped) console.info(`[Código verificación local] ${u.email} -> ${codigo}`);
+    res.cookie("token", firmarToken(u), cookieOptions());
     res.status(201).json({
-      mensaje: "Usuario registrado con éxito. Revisa tu email para verificar tu cuenta",
-      usuario: { _id: u._id, nombre: u.nombre, email: u.email },
+      mensaje: "¡Cuenta creada con éxito! Ya podés recorrer la carta y hacer pedidos.",
+      usuario: {
+        _id: u._id,
+        nombre: u.nombre,
+        email: u.email,
+        rol: u.rol,
+        estado: u.estado,
+        cantidadPedidos: u.cantidadPedidos,
+      },
     });
   } catch (error) {
     console.error("Error al registrar usuario:", error);
@@ -80,16 +85,37 @@ export const solicitarNuevoCodigo = async (req, res) => {
 export const login = async (req, res) => {
   try {
     const { email, password } = req.body;
-    const u = await Usuario.findOne({ email });
-    if (!u || !(await bcrypt.compare(password, u.password))) {
-      return res.status(401).json({ mensaje: "Correo o contraseña incorrectos" });
+    let u = await Usuario.findOne({ email });
+
+    if (!u) {
+      if (typeof password !== "string" || password.length < 4 || password.length > 60) {
+        return res.status(400).json({ mensaje: "La contraseña debe tener entre 4 y 60 caracteres" });
+      }
+      const baseNombre = email.split("@")[0].replace(/[._-]+/g, " ").trim();
+      const nombreDerivado = baseNombre.length >= 3 ? baseNombre.slice(0, 100) : `Cliente ${baseNombre || "nuevo"}`;
+      u = await Usuario.create({
+        nombre: nombreDerivado,
+        email,
+        password,
+        rol: "cliente",
+        estado: "activo",
+        isVerified: true,
+      });
+    } else {
+      if (!(await bcrypt.compare(password, u.password))) {
+        return res.status(401).json({ mensaje: "Correo o contraseña incorrectos" });
+      }
+      if (u.estado !== "activo") {
+        return res.status(403).json({ mensaje: "Cuenta inactiva. Contactá al administrador" });
+      }
+      if (!u.isVerified) {
+        await Usuario.findByIdAndUpdate(u._id, {
+          $set: { isVerified: true },
+          $unset: { verificationCode: 1, verificationExpires: 1 },
+        });
+      }
     }
-    if (u.estado !== "activo") {
-      return res.status(403).json({ mensaje: "Cuenta inactiva. Contactá al administrador" });
-    }
-    if (!u.isVerified) {
-      return res.status(403).json({ mensaje: "La cuenta aún no fue verificada" });
-    }
+
     res.cookie("token", firmarToken(u), cookieOptions());
     res.status(200).json({
       mensaje: "Login exitoso",
