@@ -1,7 +1,7 @@
 import { body, param, query } from "express-validator";
 import resultadoValidacion from "./resultadoValidacion.js";
 
-const ESTADOS_PEDIDO = ["pendiente", "realizado", "cancelado"];
+const ESTADOS_PEDIDO = ["pendiente", "pagado", "realizado", "cancelado"];
 
 export const validarIdPedido = [
   param("id").isMongoId().withMessage("El id del pedido no es un ObjectId válido"),
@@ -12,7 +12,7 @@ export const validarListarPedidos = [
   query("estado")
     .optional()
     .isIn(ESTADOS_PEDIDO)
-    .withMessage('El estado debe ser "pendiente", "realizado" o "cancelado"'),
+    .withMessage('El estado debe ser "pendiente", "pagado", "realizado" o "cancelado"'),
   resultadoValidacion,
 ];
 
@@ -45,6 +45,6 @@ export const reglasEstadoPedido = [
     .notEmpty()
     .withMessage("El estado es obligatorio")
     .isIn(ESTADOS_PEDIDO)
-    .withMessage('El estado debe ser "pendiente", "realizado" o "cancelado"'),
+    .withMessage('El estado debe ser "pendiente", "pagado", "realizado" o "cancelado"'),
   resultadoValidacion,
 ];

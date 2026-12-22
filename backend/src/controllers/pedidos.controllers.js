@@ -1,4 +1,5 @@
-import { MercadoPagoConfig, Payment, Preference } from "mercadopago";
+import { MercadoPagoConfig, MerchantOrder, Payment, Preference } from "mercadopago";
+import QRCode from "qrcode";
 import Menu from "../models/menu.js";
 import Pedido from "../models/pedido.js";
 import Usuario from "../models/usuario.js";
@@ -226,6 +227,55 @@ export const obtenerConfigPago = (_req, res) =>
     datosTransferencia: obtenerDatosTransferencia(),
   });
 
+const esPedidoPagado = (pedido) =>
+  Boolean(
+    pedido &&
+      (pedido.estado === "pagado" ||
+        pedido.estadoPago === "pagado" ||
+        pedido.estadoPago === "aprobado")
+  );
+
+const generarQrDinamico = async (url) => {
+  if (!url) return "";
+  return QRCode.toDataURL(url, {
+    width: 320,
+    margin: 2,
+    errorCorrectionLevel: "M",
+    color: { dark: "#09090b", light: "#ffffff" },
+  });
+};
+
+const aplicarEstadoDesdePagoMP = async (pedido, pago) => {
+  const statusMP = pago?.status || "sin_pago";
+
+  if (statusMP === "approved") {
+    pedido.estadoPago = "pagado";
+    if (pedido.estado !== "realizado" && pedido.estado !== "cancelado") {
+      pedido.estado = "pagado";
+    }
+    if (pago?.id) {
+      pedido.paymentIdMP = String(pago.id);
+      pedido.orderIdMP = String(pago.id);
+    }
+    await pedido.save();
+    return { pagado: true, estadoMP: "approved" };
+  }
+
+  if (!esPedidoPagado(pedido)) {
+    if (statusMP === "rejected" || statusMP === "cancelled") {
+      pedido.estadoPago = "rechazado";
+    } else if (statusMP === "pending" || statusMP === "in_process") {
+      pedido.estadoPago = "pendiente";
+    }
+    if (pago?.id) {
+      pedido.paymentIdMP = String(pago.id);
+    }
+    await pedido.save();
+  }
+
+  return { pagado: false, estadoMP: statusMP };
+};
+
 export const pagarPedido = async (req, res) => {
   const datosTransferencia = obtenerDatosTransferencia();
 
@@ -248,10 +298,11 @@ export const pagarPedido = async (req, res) => {
       });
     }
 
-    if (pedido.estadoPago === "aprobado") {
+    if (esPedidoPagado(pedido)) {
       return res.status(200).json({
-        mensaje: "Ya pediste, muchas gracias por su pedido",
-        modo: "aprobado",
+        mensaje: "Ya pediste, muchas gracias por su pedido. Este pedido ya figura como pagado.",
+        pagado: true,
+        modo: "pagado",
         pedido,
         datosTransferencia,
       });
@@ -260,7 +311,7 @@ export const pagarPedido = async (req, res) => {
     const clienteMP = crearClienteMP();
     if (!clienteMP) {
       console.error(
-        "Error Mercado Pago: falta configurar MP_ACCESS_TOKEN o MERCADOPAGO_ACCESS_TOKEN",
+        "Error Mercado Pago: falta configurar MP_ACCESS_TOKEN o MERCADOPAGO_ACCESS_TOKEN"
       );
       return res.status(503).json({
         mensaje:
@@ -297,7 +348,7 @@ export const pagarPedido = async (req, res) => {
         failure: `${frontendUrl}/pedidos?pago=rechazado&pedido=${pedido._id}`,
         pending: `${frontendUrl}/pedidos?pago=pendiente&pedido=${pedido._id}`,
       },
-      notification_url: `${backendUrl}/api/pedidos/webhook`,
+      notification_url: `${backendUrl}/api/webhooks/mercadopago`,
       ...(frontendUrl.startsWith("https://") ? { auto_return: "approved" } : {}),
     };
 
@@ -312,14 +363,22 @@ export const pagarPedido = async (req, res) => {
         });
       }
 
+      const qrDataUrl = await generarQrDinamico(preferencia.init_point);
+
       pedido.estadoPago = "pendiente";
+      pedido.preferenceIdMP = preferencia.id || "";
       pedido.orderIdMP = preferencia.id || "";
+      pedido.initPointMP = preferencia.init_point;
       await pedido.save();
 
       return res.status(200).json({
-        mensaje: "Preferencia de pago creada en Mercado Pago",
+        mensaje: "Código QR y link de pago de Mercado Pago listos para escanear",
         modo: "mercadopago",
+        init_point: preferencia.init_point,
         initPoint: preferencia.init_point,
+        qrDataUrl,
+        qrCode: qrDataUrl,
+        preferenceId: pedido.preferenceIdMP,
         orderIdMP: pedido.orderIdMP,
         pedido,
         datosTransferencia,
@@ -348,12 +407,138 @@ export const pagarPedido = async (req, res) => {
   }
 };
 
+export const verificarPagoPedido = async (req, res) => {
+  try {
+    const pedido = await Pedido.findById(req.params.id).populate("usuario", "nombre email");
+    if (!pedido) {
+      return res.status(404).json({ mensaje: "Pedido no encontrado" });
+    }
+
+    const esPropietario = pedido.usuario?._id?.toString() === req.user.id;
+    if (req.user.rol !== "admin" && !esPropietario) {
+      return res.status(403).json({
+        mensaje: "No tenés permiso para verificar el pago de este pedido",
+      });
+    }
+
+    if (esPedidoPagado(pedido)) {
+      return res.status(200).json({
+        pagado: true,
+        estadoMP: "approved",
+        paymentIdMP: pedido.paymentIdMP || pedido.orderIdMP || "",
+        mensaje: "Ya pediste, muchas gracias por su pedido. Tu pago fue confirmado por Mercado Pago.",
+        pedido,
+      });
+    }
+
+    const clienteMP = crearClienteMP();
+    if (!clienteMP) {
+      console.error(
+        "Error Mercado Pago al verificar pago: falta MP_ACCESS_TOKEN o MERCADOPAGO_ACCESS_TOKEN"
+      );
+      return res.status(503).json({
+        pagado: false,
+        codigo: "MP_NO_CONFIGURADO",
+        mensaje:
+          "Falta configurar MP_ACCESS_TOKEN en las variables de entorno del backend para verificar el pago.",
+        pedido,
+      });
+    }
+
+    const paymentClient = new Payment(clienteMP);
+    const idPedidoStr = pedido._id.toString();
+    let pagoAprobado = null;
+    let ultimoPago = null;
+
+    const paymentIdCandidato = String(
+      req.query?.payment_id || req.query?.collection_id || pedido.paymentIdMP || ""
+    ).trim();
+
+    if (/^\d+$/.test(paymentIdCandidato)) {
+      try {
+        const pagoDirecto = await paymentClient.get({ id: paymentIdCandidato });
+        if (String(pagoDirecto?.external_reference || "") === idPedidoStr) {
+          ultimoPago = pagoDirecto;
+          if (pagoDirecto.status === "approved") {
+            pagoAprobado = pagoDirecto;
+          }
+        }
+      } catch (errGet) {
+        console.warn("No se pudo obtener payment_id directo en MP:", errGet?.message || errGet);
+      }
+    }
+
+    if (!pagoAprobado) {
+      try {
+        const busqueda = await paymentClient.search({
+          options: {
+            external_reference: idPedidoStr,
+            sort: "date_created",
+            criteria: "desc",
+          },
+        });
+        const resultados = Array.isArray(busqueda?.results) ? busqueda.results : [];
+        pagoAprobado = resultados.find((p) => p?.status === "approved") || null;
+        if (!ultimoPago && resultados.length > 0) {
+          ultimoPago = resultados[0];
+        }
+      } catch (mpError) {
+        const statusMP = Number(mpError?.status || mpError?.statusCode || 502);
+        const detalleErrorMP = {
+          status: statusMP,
+          code: mpError?.code || mpError?.error || "MP_SDK_ERROR",
+          message: mpError?.message || "Error al consultar el estado del pago en Mercado Pago",
+          cause: mpError?.cause || null,
+        };
+        console.error("Error SDK Mercado Pago al verificar pago:", detalleErrorMP);
+        return res.status(statusMP >= 400 && statusMP < 600 ? statusMP : 502).json({
+          pagado: false,
+          mensaje: `No se pudo consultar Mercado Pago: ${detalleErrorMP.message}`,
+          errorMP: detalleErrorMP,
+          pedido,
+        });
+      }
+    }
+
+    if (pagoAprobado) {
+      await aplicarEstadoDesdePagoMP(pedido, pagoAprobado);
+      return res.status(200).json({
+        pagado: true,
+        estadoMP: "approved",
+        paymentIdMP: pedido.paymentIdMP,
+        mensaje: "Ya pediste, muchas gracias por su pedido. Tu pago fue confirmado por Mercado Pago.",
+        pedido,
+      });
+    }
+
+    if (ultimoPago) {
+      await aplicarEstadoDesdePagoMP(pedido, ultimoPago);
+    }
+
+    return res.status(200).json({
+      pagado: false,
+      estadoMP: ultimoPago?.status || "sin_pago",
+      paymentIdMP: ultimoPago?.id ? String(ultimoPago.id) : pedido.paymentIdMP || "",
+      mensaje: "Aún no se registró el pago. Por favor completá el pago y volvé a intentar.",
+      pedido,
+    });
+  } catch (error) {
+    console.error("Error al verificar pago del pedido:", error);
+    return res.status(500).json({
+      pagado: false,
+      mensaje: error?.message || "Error interno al verificar el estado del pago",
+    });
+  }
+};
+
 export const recibirWebhookMP = async (req, res) => {
   try {
-    const tipo = req.body?.type || req.query?.topic || req.query?.type;
-    const paymentId = req.body?.data?.id || req.query?.["data.id"] || req.query?.id;
+    const tipo = String(req.body?.type || req.query?.topic || req.query?.type || "").toLowerCase();
+    const recursoId = String(
+      req.body?.data?.id || req.query?.["data.id"] || req.query?.id || ""
+    ).trim();
 
-    if (!paymentId || (tipo && tipo !== "payment")) {
+    if (!recursoId) {
       return res.status(200).json({ recibido: true });
     }
 
@@ -363,26 +548,45 @@ export const recibirWebhookMP = async (req, res) => {
       return res.status(200).json({ recibido: true });
     }
 
-    const pago = await new Payment(clienteMP).get({ id: String(paymentId) });
+    const paymentClient = new Payment(clienteMP);
+
+    if (tipo === "merchant_order") {
+      const orden = await new MerchantOrder(clienteMP).get({ merchantOrderId: recursoId });
+      const pedidoId = orden?.external_reference;
+      if (!pedidoId) {
+        return res.status(200).json({ recibido: true });
+      }
+      const pedido = await Pedido.findById(pedidoId);
+      if (!pedido) {
+        return res.status(200).json({ recibido: true });
+      }
+      const pagosOrden = Array.isArray(orden?.payments) ? orden.payments : [];
+      const pagoAprobadoOrden = pagosOrden.find((p) => p?.status === "approved");
+      if (pagoAprobadoOrden?.id) {
+        const pagoReal = await paymentClient.get({ id: String(pagoAprobadoOrden.id) });
+        const resultado = await aplicarEstadoDesdePagoMP(pedido, pagoReal);
+        return res.status(200).json({ recibido: true, pedidoId, ...resultado });
+      }
+      return res.status(200).json({ recibido: true, pedidoId, pagado: false });
+    }
+
+    if (tipo && tipo !== "payment") {
+      return res.status(200).json({ recibido: true });
+    }
+
+    const pago = await paymentClient.get({ id: recursoId });
     const pedidoId = pago?.external_reference;
     if (!pedidoId) {
       return res.status(200).json({ recibido: true });
     }
 
-    const mapaEstados = {
-      approved: "aprobado",
-      rejected: "rechazado",
-      cancelled: "rechazado",
-      pending: "pendiente",
-      in_process: "pendiente",
-    };
-    const estadoPago = mapaEstados[pago.status] || "pendiente";
+    const pedido = await Pedido.findById(pedidoId);
+    if (!pedido) {
+      return res.status(200).json({ recibido: true });
+    }
 
-    await Pedido.findByIdAndUpdate(pedidoId, {
-      $set: { estadoPago, orderIdMP: String(paymentId) },
-    });
-
-    return res.status(200).json({ recibido: true, pedidoId, estadoPago });
+    const resultado = await aplicarEstadoDesdePagoMP(pedido, pago);
+    return res.status(200).json({ recibido: true, pedidoId, ...resultado });
   } catch (error) {
     console.error("Error al procesar webhook de Mercado Pago:", error);
     return res.status(500).json({

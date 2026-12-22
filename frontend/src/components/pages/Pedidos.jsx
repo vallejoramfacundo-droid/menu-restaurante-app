@@ -1,17 +1,21 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
 import {
+  AlertCircle,
   Check,
   CheckCircle2,
   Clock,
   Copy,
   CreditCard,
+  ExternalLink,
   Info,
   Landmark,
   Loader2,
   LogIn,
+  QrCode,
   ReceiptText,
+  RefreshCw,
   ShoppingBag,
   Trash2,
   UtensilsCrossed,
@@ -26,15 +30,32 @@ import {
   listarMisPedidosAPI,
   obtenerConfigPagoAPI,
   pagarPedidoAPI,
+  verificarPagoPedidoAPI,
 } from "../../helpers/pedidosApi";
 import { SWAL_BISTRO, formatoFecha, formatoMoneda } from "../../helpers/formato";
 import ItemSeleccionPedido from "./pedidos/ItemSeleccionPedido";
+
+const MENSAJE_PAGO_NO_REGISTRADO =
+  "Aún no se registró el pago. Por favor completá el pago y volvé a intentar.";
+
+const esPedidoPagado = (pedido) =>
+  Boolean(
+    pedido &&
+      (pedido.estado === "pagado" ||
+        pedido.estadoPago === "pagado" ||
+        pedido.estadoPago === "aprobado"),
+  );
 
 const BADGE_ESTADO = {
   pendiente: {
     texto: "Pendiente",
     clases: "border-amber-500/40 bg-amber-500/15 text-amber-200",
     Icono: Clock,
+  },
+  pagado: {
+    texto: "Pagado",
+    clases: "border-emerald-500/40 bg-emerald-500/15 text-emerald-300",
+    Icono: CheckCircle2,
   },
   realizado: {
     texto: "Realizado",
@@ -84,16 +105,15 @@ const Pedidos = () => {
   const [cargandoHistorial, setCargandoHistorial] = useState(false);
   const [cancelandoId, setCancelandoId] = useState(null);
   const [pagandoId, setPagandoId] = useState(null);
+  const [verificandoId, setVerificandoId] = useState(null);
   const [pedidoEnCheckout, setPedidoEnCheckout] = useState(
     () => location.state?.pedidoRecienCreado || null,
   );
+  const [pagoQrActivo, setPagoQrActivo] = useState(null);
+  const [avisoVerificacion, setAvisoVerificacion] = useState(null);
   const [datosTransferencia, setDatosTransferencia] = useState(obtenerTransferenciaEnv);
   const [copiadoCampo, setCopiadoCampo] = useState("");
-  const [mensajePagoExitoso, setMensajePagoExitoso] = useState(() => {
-    const estadoUrl = new URLSearchParams(location.search).get("pago");
-    if (estadoUrl === "aprobado") return "Ya pediste, muchas gracias por su pedido";
-    return "";
-  });
+  const [mensajePagoExitoso, setMensajePagoExitoso] = useState("");
   const [avisoRetornoMP, setAvisoRetornoMP] = useState(() => {
     const estadoUrl = new URLSearchParams(location.search).get("pago");
     if (estadoUrl === "pendiente") return "Tu pago en Mercado Pago quedó pendiente de acreditación.";
@@ -101,11 +121,23 @@ const Pedidos = () => {
     return "";
   });
   const [recargaHistorial, setRecargaHistorial] = useState(0);
+  const checkoutRef = useRef(null);
+  const retornoVerificadoRef = useRef(false);
 
   const esUsuarioReal = Boolean(usuarioLogueado && !usuarioLogueado.esDemo);
 
   const recargarHistorial = useCallback(() => {
     setRecargaHistorial((prev) => prev + 1);
+  }, []);
+
+  const sincronizarPedidoLocal = useCallback((pedidoActualizado) => {
+    if (!pedidoActualizado?._id) return;
+    setHistorial((prev) =>
+      prev.map((item) => (item._id === pedidoActualizado._id ? pedidoActualizado : item)),
+    );
+    setPedidoEnCheckout((prev) =>
+      prev?._id === pedidoActualizado._id ? pedidoActualizado : prev,
+    );
   }, []);
 
   useEffect(() => {
@@ -243,45 +275,244 @@ const Pedidos = () => {
     }
   };
 
-  const manejarPagarPedido = async (pedido) => {
-    if (!pedido?._id) return;
-    setPagandoId(pedido._id);
-    try {
-      const res = await pagarPedidoAPI(pedido._id);
-      const data = await res.json().catch(() => ({}));
-      if (data.datosTransferencia) {
-        setDatosTransferencia(data.datosTransferencia);
-      }
+  const manejarPagarPedido = useCallback(
+    async (pedido, { silencioso = false } = {}) => {
+      if (!pedido?._id) return;
+      setPagandoId(pedido._id);
+      setAvisoVerificacion(null);
+      try {
+        const res = await pagarPedidoAPI(pedido._id);
+        const data = await res.json().catch(() => ({}));
+        if (data.datosTransferencia) {
+          setDatosTransferencia(data.datosTransferencia);
+        }
 
-      if (!res.ok) {
-        if (data.errorMP) console.error("Error Mercado Pago:", data.errorMP);
-        const detalleMP = data.errorMP?.message ? ` (${data.errorMP.message})` : "";
-        throw new Error(
-          data.mensaje || `No se pudo iniciar el pago en Mercado Pago.${detalleMP}`,
-        );
-      }
+        if (!res.ok) {
+          if (data.errorMP) console.error("Error Mercado Pago:", data.errorMP);
+          const detalleMP = data.errorMP?.message ? ` (${data.errorMP.message})` : "";
+          throw new Error(
+            data.mensaje || `No se pudo iniciar el pago en Mercado Pago.${detalleMP}`,
+          );
+        }
 
-      // Redirección al checkout real de producción de Mercado Pago
-      if (data.modo === "mercadopago" && data.initPoint) {
-        window.location.href = data.initPoint;
-        return;
-      }
+        const pedidoActualizado = data.pedido || pedido;
+        sincronizarPedidoLocal(pedidoActualizado);
 
-      setPedidoEnCheckout(null);
-      setAvisoRetornoMP("");
-      setMensajePagoExitoso(data.mensaje || "Ya pediste, muchas gracias por su pedido");
-      recargarHistorial();
-    } catch (error) {
-      Swal.fire({
-        icon: "error",
-        title: "No se pudo procesar el pago",
-        text: error.message || "Error al conectar con el servicio de pago.",
-        ...SWAL_BISTRO,
-      });
-    } finally {
-      setPagandoId(null);
-    }
-  };
+        if (data.pagado || data.modo === "pagado" || esPedidoPagado(pedidoActualizado)) {
+          setPagoQrActivo(null);
+          setPedidoEnCheckout(null);
+          setAvisoRetornoMP("");
+          setMensajePagoExitoso(
+            data.mensaje || "Ya pediste, muchas gracias por su pedido. Tu pago fue confirmado.",
+          );
+          recargarHistorial();
+          return;
+        }
+
+        const initPoint = data.init_point || data.initPoint || "";
+        const qrDataUrl = data.qrDataUrl || data.qrCode || "";
+        setPedidoEnCheckout(pedidoActualizado);
+        setPagoQrActivo({
+          pedidoId: pedidoActualizado._id,
+          qrDataUrl,
+          initPoint,
+          preferenceId: data.preferenceId || data.orderIdMP || "",
+        });
+        setAvisoRetornoMP("");
+        recargarHistorial();
+        if (!silencioso) {
+          setTimeout(() => {
+            checkoutRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+          }, 80);
+        }
+      } catch (error) {
+        if (!silencioso) {
+          Swal.fire({
+            icon: "error",
+            title: "No se pudo generar el pago",
+            text: error.message || "Error al conectar con Mercado Pago.",
+            ...SWAL_BISTRO,
+          });
+        }
+      } finally {
+        setPagandoId(null);
+      }
+    },
+    [recargarHistorial, sincronizarPedidoLocal],
+  );
+
+  const manejarVerificarPago = useCallback(
+    async (pedido, { paymentId = "", silencioso = false } = {}) => {
+      if (!pedido?._id) return;
+      setVerificandoId(pedido._id);
+      setAvisoVerificacion(null);
+      try {
+        const res = await verificarPagoPedidoAPI(pedido._id, { paymentId });
+        const data = await res.json().catch(() => ({}));
+
+        if (!res.ok) {
+          if (data.errorMP) console.error("Error verificación Mercado Pago:", data.errorMP);
+          const mensajeError =
+            data.mensaje || "No se pudo verificar el estado del pago en Mercado Pago.";
+          setAvisoVerificacion({ tipo: "error", texto: mensajeError });
+          if (!silencioso) {
+            Swal.fire({
+              icon: "error",
+              title: "No se pudo verificar el pago",
+              text: mensajeError,
+              ...SWAL_BISTRO,
+            });
+          }
+          return;
+        }
+
+        if (data.pedido) {
+          sincronizarPedidoLocal(data.pedido);
+        }
+
+        if (data.pagado && data.estadoMP === "approved") {
+          setPagoQrActivo((prev) => (prev?.pedidoId === pedido._id ? null : prev));
+          setPedidoEnCheckout((prev) => (prev?._id === pedido._id ? null : prev));
+          setAvisoRetornoMP("");
+          setAvisoVerificacion(null);
+          const textoOk =
+            data.mensaje ||
+            "Ya pediste, muchas gracias por su pedido. Tu pago fue confirmado por Mercado Pago.";
+          setMensajePagoExitoso(textoOk);
+          recargarHistorial();
+          if (!silencioso) {
+            Swal.fire({
+              icon: "success",
+              title: "Pago confirmado",
+              text: textoOk,
+              ...SWAL_BISTRO,
+            });
+          }
+          return;
+        }
+
+        const textoPendiente = data.mensaje || MENSAJE_PAGO_NO_REGISTRADO;
+        setAvisoVerificacion({
+          tipo: "pendiente",
+          texto: textoPendiente,
+          pedidoId: pedido._id,
+        });
+        if (!silencioso) {
+          Swal.fire({
+            icon: "info",
+            title: "Pago aún no acreditado",
+            text: textoPendiente,
+            ...SWAL_BISTRO,
+          });
+        }
+      } catch (error) {
+        const textoError = error.message || "Error al consultar el estado del pago.";
+        setAvisoVerificacion({ tipo: "error", texto: textoError, pedidoId: pedido._id });
+        if (!silencioso) {
+          Swal.fire({
+            icon: "error",
+            title: "Error de conexión",
+            text: textoError,
+            ...SWAL_BISTRO,
+          });
+        }
+      } finally {
+        setVerificandoId(null);
+      }
+    },
+    [recargarHistorial, sincronizarPedidoLocal],
+  );
+
+  useEffect(() => {
+    if (!esUsuarioReal || retornoVerificadoRef.current) return;
+    const params = new URLSearchParams(location.search);
+    const pedidoIdUrl = params.get("pedido");
+    const paymentIdUrl = params.get("payment_id") || params.get("collection_id") || "";
+    if (!pedidoIdUrl) return;
+    retornoVerificadoRef.current = true;
+
+    let activo = true;
+    const verificarRetorno = async () => {
+      try {
+        const res = await verificarPagoPedidoAPI(pedidoIdUrl, { paymentId: paymentIdUrl });
+        const data = await res.json().catch(() => ({}));
+        if (!activo || !res.ok) return;
+        if (data.pedido) {
+          sincronizarPedidoLocal(data.pedido);
+        }
+        if (data.pagado && data.estadoMP === "approved") {
+          setPagoQrActivo((prev) => (prev?.pedidoId === pedidoIdUrl ? null : prev));
+          setPedidoEnCheckout((prev) => (prev?._id === pedidoIdUrl ? null : prev));
+          setAvisoRetornoMP("");
+          setAvisoVerificacion(null);
+          setMensajePagoExitoso(
+            data.mensaje ||
+              "Ya pediste, muchas gracias por su pedido. Tu pago fue confirmado por Mercado Pago.",
+          );
+          recargarHistorial();
+        } else {
+          setAvisoVerificacion({
+            tipo: "pendiente",
+            texto: data.mensaje || MENSAJE_PAGO_NO_REGISTRADO,
+            pedidoId: pedidoIdUrl,
+          });
+        }
+      } catch {
+        // Silencioso en retorno automático; el usuario puede pulsar Verificar pago
+      }
+    };
+    verificarRetorno();
+    return () => {
+      activo = false;
+    };
+  }, [esUsuarioReal, location.search, recargarHistorial, sincronizarPedidoLocal]);
+
+  useEffect(() => {
+    const pedidoId = pedidoEnCheckout?._id;
+    if (!esUsuarioReal || !pedidoId || esPedidoPagado(pedidoEnCheckout)) return;
+    if (pagoQrActivo?.pedidoId === pedidoId) return;
+
+    let activo = true;
+    const prepararQrInicial = async () => {
+      try {
+        const res = await pagarPedidoAPI(pedidoId);
+        const data = await res.json().catch(() => ({}));
+        if (!activo) return;
+        if (data.datosTransferencia) {
+          setDatosTransferencia(data.datosTransferencia);
+        }
+        if (!res.ok) return;
+        const pedidoActualizado = data.pedido || pedidoEnCheckout;
+        sincronizarPedidoLocal(pedidoActualizado);
+        if (data.pagado || data.modo === "pagado" || esPedidoPagado(pedidoActualizado)) {
+          setPagoQrActivo(null);
+          setPedidoEnCheckout(null);
+          setMensajePagoExitoso(
+            data.mensaje || "Ya pediste, muchas gracias por su pedido. Tu pago fue confirmado.",
+          );
+          recargarHistorial();
+          return;
+        }
+        const qrDataUrl = data.qrDataUrl || data.qrCode || "";
+        const initPoint = data.init_point || data.initPoint || "";
+        if (qrDataUrl || initPoint) {
+          setPagoQrActivo({
+            pedidoId,
+            qrDataUrl,
+            initPoint,
+            preferenceId: data.preferenceId || data.orderIdMP || "",
+          });
+        }
+      } catch {
+        // Si falla la carga automática, el usuario puede pulsar Generar QR
+      }
+    };
+    prepararQrInicial();
+    return () => {
+      activo = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [esUsuarioReal, pedidoEnCheckout?._id]);
 
   const manejarCancelarPedido = async (pedido) => {
     const confirmacion = await Swal.fire({
@@ -390,9 +621,10 @@ const Pedidos = () => {
         </div>
       )}
 
-      {/* Checkout / Pago del pedido recién creado */}
-      {pedidoEnCheckout && pedidoEnCheckout.estadoPago !== "aprobado" && (
+      {/* Checkout y Pago con QR dinámico de Mercado Pago */}
+      {pedidoEnCheckout && !esPedidoPagado(pedidoEnCheckout) && (
         <section
+          ref={checkoutRef}
           aria-label="Checkout y pago del pedido"
           className="bistro-card border-crimson/65 bg-card/95 space-y-5 p-6"
         >
@@ -402,7 +634,7 @@ const Pedidos = () => {
                 Pedido registrado · #{pedidoEnCheckout._id.slice(-6).toUpperCase()}
               </p>
               <h2 className="mt-1 font-display text-2xl font-bold text-cream">
-                Checkout y Pago
+                Pagar con QR de Mercado Pago
               </h2>
               <p className="text-xs text-muted">
                 Total a abonar:{" "}
@@ -412,105 +644,226 @@ const Pedidos = () => {
                 {pedidoEnCheckout.mesa ? ` · Mesa ${pedidoEnCheckout.mesa}` : " · Para retirar"}
               </p>
             </div>
-            <button
-              type="button"
-              disabled={pagandoId === pedidoEnCheckout._id}
-              onClick={() => manejarPagarPedido(pedidoEnCheckout)}
-              className="btn-ember px-6 py-3 text-sm cursor-pointer"
-            >
-              {pagandoId === pedidoEnCheckout._id ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                  Procesando pago...
-                </>
-              ) : (
-                <>
-                  <CreditCard className="h-4 w-4" aria-hidden="true" />
-                  Pagar pedido ({formatoMoneda(pedidoEnCheckout.costoTotal)})
-                </>
-              )}
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={pagandoId === pedidoEnCheckout._id}
+                onClick={() => manejarPagarPedido(pedidoEnCheckout)}
+                className="btn-ember px-5 py-2.5 text-sm cursor-pointer"
+              >
+                {pagandoId === pedidoEnCheckout._id ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    Generando QR...
+                  </>
+                ) : (
+                  <>
+                    <QrCode className="h-4 w-4" aria-hidden="true" />
+                    {pagoQrActivo?.pedidoId === pedidoEnCheckout._id
+                      ? "Regenerar QR"
+                      : `Generar QR de pago (${formatoMoneda(pedidoEnCheckout.costoTotal)})`}
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
+                disabled={verificandoId === pedidoEnCheckout._id}
+                onClick={() => manejarVerificarPago(pedidoEnCheckout)}
+                className="inline-flex items-center gap-2 rounded-xl border border-emerald-500/50 bg-emerald-500/15 px-5 py-2.5 text-sm font-semibold text-emerald-200 transition hover:bg-emerald-500/25 disabled:opacity-50 cursor-pointer"
+              >
+                {verificandoId === pedidoEnCheckout._id ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    Verificando pago...
+                  </>
+                ) : (
+                  <>
+                    <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                    Verificar pago / Ya pagué
+                  </>
+                )}
+              </button>
+            </div>
           </div>
 
-          <div className={`grid grid-cols-1 gap-4 ${datosTransferencia ? "md:grid-cols-2" : ""}`}>
-            <div className="rounded-xl border border-white/10 bg-espresso/80 p-4 space-y-2">
-              <p className="text-xs font-semibold uppercase tracking-wider text-muted">
-                Detalle de tu orden
-              </p>
-              <ul className="space-y-1.5 text-sm">
-                {(pedidoEnCheckout.menus || []).map((item, idx) => (
-                  <li key={`${item.menu}-${idx}`} className="flex justify-between gap-2 text-cream">
-                    <span>
-                      <strong className="text-ember-hover">{item.cantidad}×</strong> {item.nombre}
-                    </span>
-                    <span className="text-muted">
-                      {formatoMoneda(item.precioUnitario * item.cantidad)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
+          {avisoVerificacion && (
+            <div
+              role="alert"
+              className={`flex items-start gap-3 rounded-xl border p-4 text-sm ${
+                avisoVerificacion.tipo === "error"
+                  ? "border-rose-500/50 bg-rose-950/40 text-rose-200"
+                  : "border-amber-500/50 bg-amber-950/40 text-amber-100"
+              }`}
+            >
+              <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+              <div className="space-y-1">
+                <p className="font-semibold">{avisoVerificacion.texto}</p>
+                {avisoVerificacion.tipo === "pendiente" && (
+                  <p className="text-xs opacity-85">
+                    El pedido solo cambia a <strong>Pagado</strong> cuando Mercado Pago acredita el
+                    cobro en estado <code>approved</code>.
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+            {/* QR dinámico generado desde init_point de Mercado Pago */}
+            <div className="flex flex-col items-center justify-center gap-4 rounded-xl border border-crimson/40 bg-espresso/90 p-5 text-center lg:col-span-5">
+              {pagandoId === pedidoEnCheckout._id ? (
+                <div className="flex flex-col items-center gap-3 py-10 text-sm text-muted">
+                  <Loader2 className="h-8 w-8 animate-spin text-ember-hover" aria-hidden="true" />
+                  <p>Generando código QR dinámico en Mercado Pago...</p>
+                </div>
+              ) : pagoQrActivo?.pedidoId === pedidoEnCheckout._id && pagoQrActivo.qrDataUrl ? (
+                <>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-gold">
+                    Escaneá con la app de Mercado Pago o la cámara
+                  </p>
+                  <div className="rounded-2xl bg-white p-3 shadow-lg shadow-black/50">
+                    <img
+                      src={pagoQrActivo.qrDataUrl}
+                      alt={`Código QR de pago de Mercado Pago para pedido ${pedidoEnCheckout._id.slice(-6).toUpperCase()}`}
+                      className="h-56 w-56 object-contain"
+                    />
+                  </div>
+                  <div className="flex w-full flex-col gap-2">
+                    {pagoQrActivo.initPoint && (
+                      <a
+                        href={pagoQrActivo.initPoint}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="btn-outline-warm w-full justify-center py-2.5 text-xs"
+                      >
+                        <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                        Abrir checkout de Mercado Pago en otra pestaña
+                      </a>
+                    )}
+                    <button
+                      type="button"
+                      disabled={verificandoId === pedidoEnCheckout._id}
+                      onClick={() => manejarVerificarPago(pedidoEnCheckout)}
+                      className="btn-ember w-full justify-center py-2.5 text-xs cursor-pointer"
+                    >
+                      {verificandoId === pedidoEnCheckout._id ? (
+                        <>
+                          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                          Consultando a Mercado Pago...
+                        </>
+                      ) : (
+                        <>
+                          <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                          Verificar pago / Ya pagué
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <div className="flex flex-col items-center gap-3 py-6">
+                  <QrCode className="h-12 w-12 text-ember-hover/80" aria-hidden="true" />
+                  <p className="text-sm font-medium text-cream">
+                    Generá tu código QR dinámico de Mercado Pago
+                  </p>
+                  <p className="text-xs text-muted">
+                    Una vez que escanees y pagues, tocá{" "}
+                    <strong className="text-cream">Verificar pago / Ya pagué</strong> para confirmar
+                    la acreditación real.
+                  </p>
+                  <button
+                    type="button"
+                    disabled={pagandoId === pedidoEnCheckout._id}
+                    onClick={() => manejarPagarPedido(pedidoEnCheckout)}
+                    className="btn-ember mt-1 px-5 py-2.5 text-xs cursor-pointer"
+                  >
+                    <QrCode className="h-4 w-4" aria-hidden="true" />
+                    Generar código QR ahora
+                  </button>
+                </div>
+              )}
             </div>
 
-            {datosTransferencia && (
-              <div className="rounded-xl border border-crimson/50 bg-espresso/80 p-4 space-y-3">
-                <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-red-200">
-                  <Landmark className="h-4 w-4 text-ember-hover" aria-hidden="true" />
-                  Datos para transferencia (respaldo)
+            <div className="space-y-4 lg:col-span-7">
+              <div className="rounded-xl border border-white/10 bg-espresso/80 p-4 space-y-2">
+                <p className="text-xs font-semibold uppercase tracking-wider text-muted">
+                  Detalle de tu orden
                 </p>
-                <dl className="space-y-2 text-xs">
-                  {datosTransferencia.alias && (
-                    <div className="flex items-center justify-between gap-2">
-                      <dt className="text-muted">Alias</dt>
-                      <dd className="flex items-center gap-1.5 font-mono text-cream">
-                        {datosTransferencia.alias}
-                        <button
-                          type="button"
-                          onClick={() => manejarCopiar("alias", datosTransferencia.alias)}
-                          aria-label="Copiar Alias"
-                          className="rounded border border-white/15 p-1 text-muted hover:text-cream cursor-pointer"
-                        >
-                          {copiadoCampo === "alias" ? (
-                            <Check className="h-3.5 w-3.5 text-emerald-400" />
-                          ) : (
-                            <Copy className="h-3.5 w-3.5" />
-                          )}
-                        </button>
-                      </dd>
-                    </div>
-                  )}
-                  {datosTransferencia.cvu && (
-                    <div className="flex items-center justify-between gap-2">
-                      <dt className="text-muted">CVU</dt>
-                      <dd className="flex items-center gap-1.5 font-mono text-cream">
-                        {datosTransferencia.cvu}
-                        <button
-                          type="button"
-                          onClick={() => manejarCopiar("cvu", datosTransferencia.cvu)}
-                          aria-label="Copiar CVU"
-                          className="rounded border border-white/15 p-1 text-muted hover:text-cream cursor-pointer"
-                        >
-                          {copiadoCampo === "cvu" ? (
-                            <Check className="h-3.5 w-3.5 text-emerald-400" />
-                          ) : (
-                            <Copy className="h-3.5 w-3.5" />
-                          )}
-                        </button>
-                      </dd>
-                    </div>
-                  )}
-                  {(datosTransferencia.titular || datosTransferencia.entidad) && (
-                    <div className="flex items-center justify-between gap-2">
-                      <dt className="text-muted">Titular / Entidad</dt>
-                      <dd className="text-cream">
-                        {[datosTransferencia.titular, datosTransferencia.entidad]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      </dd>
-                    </div>
-                  )}
-                </dl>
+                <ul className="space-y-1.5 text-sm">
+                  {(pedidoEnCheckout.menus || []).map((item, idx) => (
+                    <li key={`${item.menu}-${idx}`} className="flex justify-between gap-2 text-cream">
+                      <span>
+                        <strong className="text-ember-hover">{item.cantidad}×</strong> {item.nombre}
+                      </span>
+                      <span className="text-muted">
+                        {formatoMoneda(item.precioUnitario * item.cantidad)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
               </div>
-            )}
+
+              {datosTransferencia && (
+                <div className="rounded-xl border border-crimson/50 bg-espresso/80 p-4 space-y-3">
+                  <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-red-200">
+                    <Landmark className="h-4 w-4 text-ember-hover" aria-hidden="true" />
+                    Datos para transferencia (respaldo)
+                  </p>
+                  <dl className="space-y-2 text-xs">
+                    {datosTransferencia.alias && (
+                      <div className="flex items-center justify-between gap-2">
+                        <dt className="text-muted">Alias</dt>
+                        <dd className="flex items-center gap-1.5 font-mono text-cream">
+                          {datosTransferencia.alias}
+                          <button
+                            type="button"
+                            onClick={() => manejarCopiar("alias", datosTransferencia.alias)}
+                            aria-label="Copiar Alias"
+                            className="rounded border border-white/15 p-1 text-muted hover:text-cream cursor-pointer"
+                          >
+                            {copiadoCampo === "alias" ? (
+                              <Check className="h-3.5 w-3.5 text-emerald-400" />
+                            ) : (
+                              <Copy className="h-3.5 w-3.5" />
+                            )}
+                          </button>
+                        </dd>
+                      </div>
+                    )}
+                    {datosTransferencia.cvu && (
+                      <div className="flex items-center justify-between gap-2">
+                        <dt className="text-muted">CVU</dt>
+                        <dd className="flex items-center gap-1.5 font-mono text-cream">
+                          {datosTransferencia.cvu}
+                          <button
+                            type="button"
+                            onClick={() => manejarCopiar("cvu", datosTransferencia.cvu)}
+                            aria-label="Copiar CVU"
+                            className="rounded border border-white/15 p-1 text-muted hover:text-cream cursor-pointer"
+                          >
+                            {copiadoCampo === "cvu" ? (
+                              <Check className="h-3.5 w-3.5 text-emerald-400" />
+                            ) : (
+                              <Copy className="h-3.5 w-3.5" />
+                            )}
+                          </button>
+                        </dd>
+                      </div>
+                    )}
+                    {(datosTransferencia.titular || datosTransferencia.entidad) && (
+                      <div className="flex items-center justify-between gap-2">
+                        <dt className="text-muted">Titular / Entidad</dt>
+                        <dd className="text-cream">
+                          {[datosTransferencia.titular, datosTransferencia.entidad]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </dd>
+                      </div>
+                    )}
+                  </dl>
+                </div>
+              )}
+            </div>
           </div>
         </section>
       )}
@@ -688,7 +1041,8 @@ const Pedidos = () => {
                 const IconoEstado = badge.Icono;
                 const cancelando = cancelandoId === pedido._id;
                 const pagando = pagandoId === pedido._id;
-                const pagado = pedido.estadoPago === "aprobado";
+                const verificando = verificandoId === pedido._id;
+                const pagado = esPedidoPagado(pedido);
 
                 return (
                   <article key={pedido._id} className="bistro-card flex flex-col gap-4 p-5">
@@ -749,21 +1103,36 @@ const Pedidos = () => {
                       <p className="font-display text-lg font-bold text-gold">
                         Total: {formatoMoneda(pedido.costoTotal)}
                       </p>
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         {pedido.estado === "pendiente" && !pagado && (
-                          <button
-                            type="button"
-                            disabled={pagando}
-                            onClick={() => manejarPagarPedido(pedido)}
-                            className="btn-ember px-3 py-1.5 text-xs cursor-pointer"
-                          >
-                            {pagando ? (
-                              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                            ) : (
-                              <CreditCard className="h-3.5 w-3.5" aria-hidden="true" />
-                            )}
-                            Pagar
-                          </button>
+                          <>
+                            <button
+                              type="button"
+                              disabled={pagando}
+                              onClick={() => manejarPagarPedido(pedido)}
+                              className="btn-ember px-3 py-1.5 text-xs cursor-pointer"
+                            >
+                              {pagando ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                              ) : (
+                                <QrCode className="h-3.5 w-3.5" aria-hidden="true" />
+                              )}
+                              Pagar con QR
+                            </button>
+                            <button
+                              type="button"
+                              disabled={verificando}
+                              onClick={() => manejarVerificarPago(pedido)}
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-500/25 disabled:opacity-50 cursor-pointer"
+                            >
+                              {verificando ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                              ) : (
+                                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                              )}
+                              Verificar pago / Ya pagué
+                            </button>
+                          </>
                         )}
                         {pedido.estado === "pendiente" && (
                           <button

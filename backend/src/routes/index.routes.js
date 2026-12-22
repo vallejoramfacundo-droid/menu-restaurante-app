@@ -3,6 +3,7 @@ import usuariosRouter from "./usuarios.routes.js";
 import categoriasRouter from "./categorias.routes.js";
 import menusRouter from "./menus.routes.js";
 import pedidosRouter from "./pedidos.routes.js";
+import { recibirWebhookMP } from "../controllers/pedidos.controllers.js";
 
 const router = Router();
 
@@ -13,5 +14,6 @@ router.use("/usuarios", usuariosRouter);
 router.use("/categorias", categoriasRouter);
 router.use("/menus", menusRouter);
 router.use("/pedidos", pedidosRouter);
+router.post("/webhooks/mercadopago", recibirWebhookMP);
 
 export default router;

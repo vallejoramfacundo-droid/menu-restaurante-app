@@ -9,6 +9,7 @@ import {
   obtenerPedidoPorId,
   pagarPedido,
   recibirWebhookMP,
+  verificarPagoPedido,
 } from "../controllers/pedidos.controllers.js";
 import { autenticador, esAdmin } from "../middleware/autenticador.js";
 import {
@@ -24,6 +25,7 @@ router.get("/config-pago", obtenerConfigPago);
 router.post("/webhook", recibirWebhookMP);
 router.get("/mios", autenticador, listarMisPedidos);
 router.get("/", autenticador, esAdmin, validarListarPedidos, listarPedidosAdmin);
+router.get("/:id/verificar-pago", autenticador, validarIdPedido, verificarPagoPedido);
 router.get("/:id", autenticador, validarIdPedido, obtenerPedidoPorId);
 router.post("/", autenticador, reglasCrearPedido, crearPedido);
 router.post("/:id/pagar", autenticador, validarIdPedido, pagarPedido);

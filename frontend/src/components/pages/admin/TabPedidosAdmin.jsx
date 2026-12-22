@@ -14,6 +14,7 @@ import { SWAL_BISTRO, formatoFecha, formatoMoneda } from "../../../helpers/forma
 const ESTADOS = [
   { valor: "todos", etiqueta: "Todos" },
   { valor: "pendiente", etiqueta: "Pendientes" },
+  { valor: "pagado", etiqueta: "Pagados" },
   { valor: "realizado", etiqueta: "Realizados" },
   { valor: "cancelado", etiqueta: "Cancelados" },
 ];
@@ -23,6 +24,11 @@ const BADGE_ESTADO = {
     texto: "Pendiente",
     clases: "border-amber-500/40 bg-amber-500/15 text-amber-200",
     Icono: Clock,
+  },
+  pagado: {
+    texto: "Pagado",
+    clases: "border-emerald-500/40 bg-emerald-500/15 text-emerald-300",
+    Icono: CheckCircle2,
   },
   realizado: {
     texto: "Realizado",

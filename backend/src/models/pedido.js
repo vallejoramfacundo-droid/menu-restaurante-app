@@ -26,15 +26,18 @@ const pedidoSchema = new Schema(
     costoTotal: { type: Number, required: true, min: 50 },
     estado: {
       type: String,
-      enum: ["pendiente", "realizado", "cancelado"],
+      enum: ["pendiente", "pagado", "realizado", "cancelado"],
       default: "pendiente",
     },
     estadoPago: {
       type: String,
-      enum: ["no_pagado", "pendiente", "aprobado", "rechazado"],
+      enum: ["no_pagado", "pendiente", "pagado", "aprobado", "rechazado"],
       default: "no_pagado",
     },
     orderIdMP: { type: String, default: "" },
+    preferenceIdMP: { type: String, default: "" },
+    paymentIdMP: { type: String, default: "" },
+    initPointMP: { type: String, default: "" },
     notas: { type: String, trim: true, maxLength: 300, default: "" },
   },
   { timestamps: true }
