@@ -1,14 +1,14 @@
-const IconoBrujulaGastronomica = ({ className = "h-5 w-5", ...props }) => (
+const IconoBrujulaGastronomica = ({ className = "h-6 w-6", ...props }) => (
   <svg
     xmlns="http://www.w3.org/2000/svg"
     viewBox="0 0 24 24"
     fill="none"
     aria-hidden="true"
-    className={className}
+    className={`block shrink-0 ${className}`}
     {...props}
   >
-    {/* Aro exterior de la brújula */}
-    <circle cx="12" cy="12" r="9.5" stroke="currentColor" strokeWidth="1.65" />
+    {/* Aro exterior de la brújula con margen limpio */}
+    <circle cx="12" cy="12" r="9.2" stroke="currentColor" strokeWidth="1.6" />
 
     {/* Marcas diagonales de la rosa de los vientos */}
     <path

@@ -11,8 +11,8 @@ const Footer = () => {
       <div className="mx-auto grid max-w-6xl grid-cols-1 gap-8 px-4 py-10 md:grid-cols-3">
         <div className="space-y-3">
           <Link to="/" className="inline-flex items-center gap-2.5 text-cream">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-crimson/55 bg-crimson/25 text-ember-hover">
-              <IconoBrujulaGastronomica className="h-6 w-6" />
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-crimson/60 bg-espresso text-ember-hover shadow-sm shadow-black/70">
+              <IconoBrujulaGastronomica className="h-7 w-7" />
             </span>
             <span className="font-display text-xl font-bold">
               Para compartir <span className="text-gold">y</span> disfrutar

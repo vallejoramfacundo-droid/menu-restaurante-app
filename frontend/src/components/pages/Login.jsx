@@ -76,8 +76,8 @@ const Login = () => {
     <section className="max-w-md mx-auto py-8 sm:py-12">
       <div className="bistro-card p-6 sm:p-8 shadow-2xl">
         <div className="text-center mb-6">
-          <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl border border-crimson/55 bg-crimson/25 text-ember-hover">
-            <IconoBrujulaGastronomica className="h-7 w-7" />
+          <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full border border-crimson/60 bg-espresso text-ember-hover shadow-md shadow-black/70">
+            <IconoBrujulaGastronomica className="h-9 w-9" />
           </div>
           <h1 className="font-display text-2xl sm:text-3xl font-bold text-white">Iniciar sesión</h1>
           <p className="text-sm text-muted mt-1">Accedé para realizar tus pedidos o administrar la carta</p>
