@@ -1,4 +1,6 @@
 export const REGEX_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+export const PASSWORD_MIN_LENGTH = 4;
+export const PASSWORD_MAX_LENGTH = 60;
 export const REGEX_PASSWORD = /^.{4,60}$/;
 export const MENSAJE_PASSWORD = "La contraseña debe tener entre 4 y 60 caracteres";
 export const REGEX_URL_IMAGEN =

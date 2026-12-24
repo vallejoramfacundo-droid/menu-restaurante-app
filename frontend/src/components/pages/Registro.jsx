@@ -1,11 +1,17 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { Link, useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
-import { Eye, EyeOff, Loader2, UserPlus } from "lucide-react";
+import { AlertCircle, CheckCircle2, Eye, EyeOff, Loader2, UserPlus, X } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
+import { API_URL } from "../../helpers/apiClient";
 import { registrarUsuarioAPI } from "../../helpers/usuariosApi";
-import { MENSAJE_PASSWORD, REGEX_EMAIL, REGEX_PASSWORD } from "../../helpers/validaciones";
+import {
+  MENSAJE_PASSWORD,
+  PASSWORD_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
+  REGEX_EMAIL,
+} from "../../helpers/validaciones";
 import { SWAL_BISTRO } from "../../helpers/formato";
 import ChecklistPassword from "../common/ChecklistPassword";
 import IconoBrujulaGastronomica from "../common/IconoBrujulaGastronomica";
@@ -16,13 +22,17 @@ const Registro = () => {
   const [verPass, setVerPass] = useState(false);
   const [verConfirmar, setVerConfirmar] = useState(false);
   const [enviando, setEnviando] = useState(false);
+  const [errorUI, setErrorUI] = useState(null);
+  const enviandoRef = useRef(false);
 
   const {
     register,
     handleSubmit,
     control,
-    formState: { errors },
+    formState: { errors, isSubmitting },
   } = useForm({
+    mode: "onTouched",
+    reValidateMode: "onChange",
     defaultValues: {
       nombre: "",
       email: "",
@@ -32,17 +42,58 @@ const Registro = () => {
   });
 
   const passwordActual = useWatch({ control, name: "password" }) || "";
+  const confirmarActual = useWatch({ control, name: "confirmarPassword" }) || "";
+  const passwordLimpia = passwordActual.trim();
+  const confirmarLimpia = confirmarActual.trim();
+  const mostrarEstadoCoincidencia = confirmarActual.length > 0;
+  const contraseniasCoinciden =
+    confirmarLimpia.length > 0 && confirmarLimpia === passwordLimpia;
+  const botonDeshabilitado = enviando || isSubmitting;
+
+  const onInvalid = (erroresForm) => {
+    const mensajes = Object.values(erroresForm)
+      .map((err) => err?.message)
+      .filter(Boolean);
+    setErrorUI({
+      titulo: "Revisá los datos del formulario",
+      mensaje: mensajes.join(" · ") || "Hay campos con errores de validación.",
+      tipo: "validacion",
+    });
+  };
 
   const onSubmit = async (datos) => {
+    if (enviandoRef.current) return;
+    enviandoRef.current = true;
     setEnviando(true);
+    setErrorUI(null);
+
     try {
-      const email = datos.email.trim().toLowerCase();
+      const nombre = String(datos.nombre || "").trim();
+      const email = String(datos.email || "").trim().toLowerCase();
+      const password = String(datos.password || "").trim();
+      const confirmarPassword = String(datos.confirmarPassword || "").trim();
+
+      if (password !== confirmarPassword) {
+        setErrorUI({
+          titulo: "Las contraseñas no coinciden",
+          mensaje: "Asegurate de escribir exactamente la misma contraseña en ambos campos.",
+          tipo: "validacion",
+        });
+        return;
+      }
+
       const res = await registrarUsuarioAPI({
-        nombre: datos.nombre.trim(),
+        nombre,
         email,
-        password: datos.password,
+        password,
       });
-      const body = await res.json().catch(() => ({}));
+      const rawText = await res.text();
+      let body = {};
+      try {
+        body = rawText ? JSON.parse(rawText) : {};
+      } catch {
+        body = {};
+      }
 
       if (res.ok) {
         if (body.usuario) {
@@ -63,25 +114,50 @@ const Registro = () => {
       }
 
       const detalleErrores = Array.isArray(body.errores)
-        ? body.errores.map((err) => err.msg || err.mensaje).join(". ")
+        ? body.errores
+            .map((err) => err?.msg || err?.mensaje)
+            .filter(Boolean)
+            .join(". ")
         : "";
-      Swal.fire({
-        icon: res.status === 409 ? "warning" : "error",
-        title:
-          res.status === 409 ? "Correo ya registrado" : "No se pudo completar el registro",
-        text: detalleErrores || body.mensaje || "Revisá los datos ingresados.",
-        ...SWAL_BISTRO,
+      const mensajeExacto =
+        detalleErrores ||
+        body.mensaje ||
+        body.error ||
+        (rawText && rawText.length < 180 ? rawText : "") ||
+        `Error HTTP ${res.status}${res.statusText ? ` (${res.statusText})` : ""} al registrar la cuenta.`;
+
+      const tituloError =
+        res.status === 409
+          ? `Correo ya registrado (HTTP ${res.status})`
+          : res.status >= 500
+            ? `Error del servidor (HTTP ${res.status})`
+            : `Error en el registro (HTTP ${res.status})`;
+
+      setErrorUI({
+        titulo: tituloError,
+        mensaje: mensajeExacto,
+        tipo: res.status === 409 ? "conflicto" : "http",
       });
-    } catch {
-      Swal.fire({
-        icon: "error",
-        title: "Error de conexión",
-        text: "No se pudo conectar con el servidor.",
-        ...SWAL_BISTRO,
+    } catch (error) {
+      setErrorUI({
+        titulo: "Error de conexión con el servidor",
+        mensaje: `No se pudo conectar con ${API_URL}/usuarios/registro${
+          error?.message ? ` (${error.message})` : ""
+        }. Verificá tu conexión o el estado del backend.`,
+        tipo: "red",
       });
     } finally {
+      enviandoRef.current = false;
       setEnviando(false);
     }
+  };
+
+  const manejarEnvioFormulario = (e) => {
+    if (enviandoRef.current) {
+      e.preventDefault();
+      return;
+    }
+    return handleSubmit(onSubmit, onInvalid)(e);
   };
 
   return (
@@ -99,7 +175,35 @@ const Registro = () => {
           </p>
         </div>
 
-        <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
+        {errorUI && (
+          <div
+            role="alert"
+            aria-live="assertive"
+            className={`mb-5 flex items-start justify-between gap-3 rounded-xl border p-3.5 text-xs ${
+              errorUI.tipo === "conflicto"
+                ? "border-amber-500/50 bg-amber-950/40 text-amber-100"
+                : "border-rose-500/50 bg-rose-950/45 text-rose-100"
+            }`}
+          >
+            <div className="flex items-start gap-2.5">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <div className="space-y-0.5">
+                <p className="font-semibold">{errorUI.titulo}</p>
+                <p className="leading-relaxed opacity-95">{errorUI.mensaje}</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setErrorUI(null)}
+              aria-label="Cerrar aviso de error"
+              className="rounded p-0.5 opacity-75 transition hover:opacity-100 cursor-pointer"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+        )}
+
+        <form onSubmit={manejarEnvioFormulario} noValidate className="space-y-4">
           <div>
             <label
               htmlFor="registro-nombre"
@@ -112,11 +216,13 @@ const Registro = () => {
               type="text"
               maxLength={100}
               placeholder="Ej: Facundo Vallejo"
+              aria-invalid={Boolean(errors.nombre)}
               className="bistro-input"
               {...register("nombre", {
+                setValueAs: (v) => (typeof v === "string" ? v.trim() : ""),
                 required: "El nombre completo es obligatorio",
-                minLength: { value: 3, message: "Mínimo 3 caracteres" },
-                maxLength: { value: 100, message: "Máximo 100 caracteres" },
+                minLength: { value: 3, message: "El nombre debe tener entre 3 y 100 caracteres" },
+                maxLength: { value: 100, message: "El nombre debe tener entre 3 y 100 caracteres" },
               })}
             />
             {errors.nombre && (
@@ -141,10 +247,15 @@ const Registro = () => {
               spellCheck={false}
               maxLength={120}
               placeholder="cliente@correo.com"
+              aria-invalid={Boolean(errors.email)}
               className="bistro-input"
               {...register("email", {
-                setValueAs: (v) => (typeof v === "string" ? v.trim() : ""),
+                setValueAs: (v) => (typeof v === "string" ? v.trim().toLowerCase() : ""),
                 required: "El correo electrónico es obligatorio",
+                maxLength: {
+                  value: 120,
+                  message: "El correo electrónico no puede superar los 120 caracteres",
+                },
                 pattern: {
                   value: REGEX_EMAIL,
                   message: "Ingresá un correo electrónico válido",
@@ -168,15 +279,24 @@ const Registro = () => {
                 id="registro-password"
                 type={verPass ? "text" : "password"}
                 autoComplete="new-password"
-                maxLength={60}
+                maxLength={PASSWORD_MAX_LENGTH}
                 placeholder="Elegí tu contraseña (mín. 4 caracteres)"
                 aria-describedby="pista-password-registro"
+                aria-invalid={Boolean(errors.password)}
                 className="bistro-input pr-10"
                 {...register("password", {
+                  setValueAs: (v) => (typeof v === "string" ? v.trim() : ""),
                   required: "La contraseña es obligatoria",
-                  pattern: {
-                    value: REGEX_PASSWORD,
-                    message: MENSAJE_PASSWORD,
+                  validate: (valor) => {
+                    const limpia = typeof valor === "string" ? valor.trim() : "";
+                    if (!limpia) return "La contraseña es obligatoria";
+                    if (
+                      limpia.length < PASSWORD_MIN_LENGTH ||
+                      limpia.length > PASSWORD_MAX_LENGTH
+                    ) {
+                      return MENSAJE_PASSWORD;
+                    }
+                    return true;
                   },
                 })}
               />
@@ -210,13 +330,26 @@ const Registro = () => {
                 id="registro-confirmar"
                 type={verConfirmar ? "text" : "password"}
                 autoComplete="new-password"
-                maxLength={60}
+                maxLength={PASSWORD_MAX_LENGTH}
                 placeholder="Repetí tu contraseña"
-                className="bistro-input pr-10"
+                aria-invalid={
+                  Boolean(errors.confirmarPassword) ||
+                  (mostrarEstadoCoincidencia && !contraseniasCoinciden)
+                }
+                className={`bistro-input pr-10 ${
+                  mostrarEstadoCoincidencia && !contraseniasCoinciden
+                    ? "border-rose-500/70 focus:border-rose-400"
+                    : mostrarEstadoCoincidencia && contraseniasCoinciden
+                      ? "border-emerald-500/60 focus:border-emerald-400"
+                      : ""
+                }`}
                 {...register("confirmarPassword", {
+                  setValueAs: (v) => (typeof v === "string" ? v.trim() : ""),
                   required: "Confirmá tu contraseña",
-                  validate: (valor) =>
-                    valor === passwordActual || "Las contraseñas no coinciden",
+                  validate: (valor) => {
+                    const limpia = typeof valor === "string" ? valor.trim() : "";
+                    return limpia === passwordLimpia || "Las contraseñas no coinciden";
+                  },
                 })}
               />
               <button
@@ -232,15 +365,42 @@ const Registro = () => {
                 )}
               </button>
             </div>
-            {errors.confirmarPassword && (
-              <p className="mt-1 text-xs text-rose-400">
-                {errors.confirmarPassword.message}
+            {mostrarEstadoCoincidencia ? (
+              <p
+                role="status"
+                aria-live="polite"
+                className={`mt-1.5 inline-flex items-center gap-1.5 text-xs font-medium ${
+                  contraseniasCoinciden ? "text-emerald-400" : "text-rose-400"
+                }`}
+              >
+                {contraseniasCoinciden ? (
+                  <>
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    Las contraseñas coinciden
+                  </>
+                ) : (
+                  <>
+                    <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    Las contraseñas no coinciden
+                  </>
+                )}
               </p>
+            ) : (
+              errors.confirmarPassword && (
+                <p className="mt-1 text-xs text-rose-400">
+                  {errors.confirmarPassword.message}
+                </p>
+              )
             )}
           </div>
 
-          <button type="submit" disabled={enviando} className="btn-ember w-full">
-            {enviando ? (
+          <button
+            type="submit"
+            disabled={botonDeshabilitado}
+            aria-busy={botonDeshabilitado}
+            className="btn-ember w-full disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {botonDeshabilitado ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                 Creando cuenta...

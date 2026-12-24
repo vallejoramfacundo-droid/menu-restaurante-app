@@ -11,9 +11,12 @@ const generarCodigo = () => ({
 
 export const registrarUsuario = async (req, res) => {
   try {
-    const { nombre, email, password } = req.body;
+    const nombre = String(req.body.nombre || "").trim();
+    const email = String(req.body.email || "").trim().toLowerCase();
+    const password = String(req.body.password || "").trim();
+
     if (await Usuario.findOne({ email })) {
-      return res.status(409).json({ mensaje: "El email ya está registrado" });
+      return res.status(409).json({ mensaje: "El correo electrónico ya está registrado" });
     }
     const u = await Usuario.create({
       nombre,
@@ -36,8 +39,20 @@ export const registrarUsuario = async (req, res) => {
       },
     });
   } catch (error) {
+    if (error?.code === 11000) {
+      return res.status(409).json({ mensaje: "El correo electrónico ya está registrado" });
+    }
+    if (error?.name === "ValidationError") {
+      const detalles = Object.values(error.errors || {}).map((e) => e.message);
+      return res.status(400).json({
+        mensaje: detalles[0] || "Los datos ingresados no son válidos",
+        errores: detalles.map((msg) => ({ msg })),
+      });
+    }
     console.error("Error al registrar usuario:", error);
-    res.status(500).json({ mensaje: "Error al registrar usuario" });
+    res.status(500).json({
+      mensaje: "Error interno del servidor al registrar usuario. Intentá nuevamente.",
+    });
   }
 };
 
@@ -84,7 +99,8 @@ export const solicitarNuevoCodigo = async (req, res) => {
 
 export const login = async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const email = String(req.body.email || "").trim().toLowerCase();
+    const password = String(req.body.password || "").trim();
     let u = await Usuario.findOne({ email });
 
     if (!u) {

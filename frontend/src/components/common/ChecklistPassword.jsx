@@ -1,8 +1,10 @@
 import { CheckCircle2, Circle } from "lucide-react";
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "../../helpers/validaciones";
 
 const ChecklistPassword = ({ password = "" }) => {
-  const valor = typeof password === "string" ? password : "";
-  const cumplido = valor.length >= 4 && valor.length <= 60;
+  const valor = typeof password === "string" ? password.trim() : "";
+  const cumplido =
+    valor.length >= PASSWORD_MIN_LENGTH && valor.length <= PASSWORD_MAX_LENGTH;
   const Icono = cumplido ? CheckCircle2 : Circle;
 
   return (
@@ -17,7 +19,7 @@ const ChecklistPassword = ({ password = "" }) => {
         aria-hidden="true"
       />
       <span className={cumplido ? "text-emerald-400" : "text-muted"}>
-        Mínimo 4 caracteres (podés elegir la contraseña que quieras)
+        Mínimo {PASSWORD_MIN_LENGTH} caracteres (sin símbolos obligatorios; se omiten espacios al inicio/final)
       </span>
     </div>
   );
